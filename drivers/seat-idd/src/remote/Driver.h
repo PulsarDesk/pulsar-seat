@@ -26,6 +26,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "../../public/PulsarIddShared.h"
 
@@ -67,6 +68,12 @@ struct ModeState {
     UINT renderWidth = 0, renderHeight = 0; // target mode
     UINT scalePercent = 100;
     bool hdr = false;
+};
+
+// One target mode the monitor offers (render size, whole Hz).
+struct TargetMode {
+    UINT width = 0, height = 0, hz = 0;
+    bool operator==(const TargetMode& o) const { return width == o.width && height == o.height && hz == o.hz; }
 };
 
 // Named per-seat objects of spec 40 §6.4 (section, event, texture ring, fence).
@@ -167,8 +174,9 @@ public:
     // Mode rules (Modes.cpp)
     ModeState ComputeMode(UINT w, UINT h, UINT hz, bool wantHdr) const;
     NTSTATUS ApplyMode(const ModeState& m);
-    void FillTargetModes2(IDDCX_TARGET_MODE2* modes, UINT count) const;
-    void FillTargetModes(IDDCX_TARGET_MODE* modes, UINT count) const;
+    // Fill up to capacity entries; return how many target modes the monitor has.
+    UINT FillTargetModes2(IDDCX_TARGET_MODE2* modes, UINT capacity) const;
+    UINT FillTargetModes(IDDCX_TARGET_MODE* modes, UINT capacity) const;
 
     // Used by the swap-chain worker
     LUID RenderAdapter() const;
@@ -222,6 +230,12 @@ private:
     SeatConfig m_seat;
     ModeState m_mode;            // requested / committed mode
     ModeState m_pendingMode;
+    // SET_TARGET_MODES list (guarded by m_lock). The monitor's target modes are this list plus
+    // the current and the pending mode (TargetModesLocked), in QueryTargetModes and in
+    // IddCxMonitorUpdateModes alike, so the OS never sees two different lists.
+    std::vector<TargetMode> m_targetModes;
+    std::vector<TargetMode> TargetModesLocked(const ModeState* extra) const;
+    NTSTATUS UpdateTargetModes(const ModeState* extra); // caller holds m_control
     WDFREQUEST m_pendingModeRequest = nullptr;
     uint32_t m_pendingModeId = 0;
     bool m_pendingModeArmed = false;     // WdfRequestMarkCancelableEx succeeded

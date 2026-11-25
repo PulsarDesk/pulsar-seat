@@ -283,6 +283,27 @@ impl<D: DeviceIo> PulsarIdd<D> {
             ioctl::WAIT_EVENT_OUT_SIZE,
         )?)
     }
+
+    /// Gives the seat's monitor its target-mode list (`SET_TARGET_MODES`), for example the
+    /// physical monitor's modes of a local seat: the session then lists exactly these modes
+    /// (plus the current one). An empty list clears it. Needs a driver that reports
+    /// [`ioctl::INFO_TARGET_MODES`] (`Unsupported` otherwise).
+    pub fn set_target_modes(
+        &self,
+        h: &SeatDisplayHandle,
+        modes: &[ioctl::TargetMode],
+    ) -> Result<(), DisplayError> {
+        let body = ioctl::encode_target_modes(modes)?;
+        let s = self.snap(&h.seat_id)?;
+        if s.info.flags & ioctl::INFO_TARGET_MODES == 0 {
+            return Err(DisplayError::Unsupported(format!(
+                "driver {} has no target-mode list",
+                s.info.version_text()
+            )));
+        }
+        call(&self.io, &s.handle, ioctl::IOCTL_SET_TARGET_MODES, &body, 0)?;
+        Ok(())
+    }
 }
 
 fn state_to_display(st: &StateOut, mode: Option<ModeResult>) -> DisplayState {
@@ -553,6 +574,25 @@ mod tests {
         assert_eq!(i.driver_version.as_deref(), Some("0.1.0.0"));
         assert_eq!(i.hdr, Ok(()));
         assert_eq!(io.open_handles(), 0);
+    }
+
+    #[test]
+    fn target_modes_reach_the_driver() {
+        let (b, io, _) = rig();
+        let h = b.attach(&seat(AdapterChoice::Default { warning: None })).unwrap();
+        let modes = [
+            ioctl::TargetMode { width: 2560, height: 1440, hz: 144 },
+            ioctl::TargetMode { width: 2560, height: 1440, hz: 120 },
+            ioctl::TargetMode { width: 1920, height: 1080, hz: 60 },
+        ];
+        b.set_target_modes(&h, &modes).unwrap();
+        assert_eq!(io.target_mode_count(3), Some(3));
+        b.set_target_modes(&h, &[]).unwrap();
+        assert_eq!(io.target_mode_count(3), Some(0));
+        // Checked before the IOCTL: the driver never sees a bad list.
+        let bad = [ioctl::TargetMode { width: 1920, height: 1080, hz: 1000 }];
+        assert!(matches!(b.set_target_modes(&h, &bad), Err(DisplayError::InvalidValue(_))));
+        assert_eq!(io.target_mode_count(3), Some(0));
     }
 
     #[test]

@@ -308,6 +308,8 @@ struct Dev {
     mode: Option<ModeOut>,
     frame: u64,
     shut_down: bool,
+    /// Raw `SET_TARGET_MODES` count of the last call.
+    target_modes: Option<u32>,
     polls: u32,
     ready_after: Option<u32>,
     events: VecDeque<EventOut>,
@@ -368,6 +370,13 @@ impl FakeDeviceIo {
             .devices
             .get(&session)
             .is_some_and(|d| d.shut_down)
+    }
+    /// Mode count of the last `SET_TARGET_MODES` for this session's device.
+    pub fn target_mode_count(&self, session: u32) -> Option<u32> {
+        lock(&self.0)
+            .devices
+            .get(&session)
+            .and_then(|d| d.target_modes)
     }
     pub fn open_handles(&self) -> usize {
         lock(&self.0).handles.len()
@@ -440,6 +449,7 @@ impl DeviceIo for FakeDeviceIo {
             ioctl::IOCTL_GET_INFO => {
                 ioctl::decode_empty(input)?;
                 let flags = ioctl::INFO_REMOTE_SESSION_DRIVER
+                    | ioctl::INFO_TARGET_MODES
                     | if fp16 {
                         ioctl::INFO_FP16_CAPABLE
                             | ioctl::INFO_HDR_CAPABLE
@@ -533,6 +543,18 @@ impl DeviceIo for FakeDeviceIo {
                 Some(e) => put(out, &e.encode()),
                 None => Err(ioctl::error_from_win32(ioctl::ERROR_TIMEOUT, "WAIT_EVENT")),
             },
+            ioctl::IOCTL_SET_TARGET_MODES => {
+                if input.len() != ioctl::SET_TARGET_MODES_IN_SIZE {
+                    return Err(ioctl::error_from_win32(
+                        ioctl::ERROR_INVALID_PARAMETER,
+                        "SET_TARGET_MODES",
+                    ));
+                }
+                d.target_modes = Some(u32::from_le_bytes([
+                    input[8], input[9], input[10], input[11],
+                ]));
+                Ok(0)
+            }
             ioctl::IOCTL_SHUTDOWN_SEAT => {
                 d.shut_down = true;
                 d.flags = 0;

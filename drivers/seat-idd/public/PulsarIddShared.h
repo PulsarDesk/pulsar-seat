@@ -28,6 +28,7 @@
 #define IOCTL_PULSAR_GET_STATE       PULSAR_IOCTL(3) // 0x0022E00C
 #define IOCTL_PULSAR_WAIT_EVENT      PULSAR_IOCTL(4) // 0x0022E010
 #define IOCTL_PULSAR_SHUTDOWN_SEAT   PULSAR_IOCTL(5) // 0x0022E014
+#define IOCTL_PULSAR_SET_TARGET_MODES PULSAR_IOCTL(6) // 0x0022E018 (2026-11-25)
 
 #define PULSAR_BUFFER_VERSION 1
 
@@ -44,6 +45,7 @@ typedef struct PULSAR_BUF_HEADER {
 #define PULSAR_INFO_HDR_CAPABLE         0x2u
 #define PULSAR_INFO_IDDCX_1_10_FUNCTIONS 0x4u
 #define PULSAR_INFO_REMOTE_SESSION      0x8u
+#define PULSAR_INFO_TARGET_MODES        0x10u // SET_TARGET_MODES understood (2026-11-25)
 typedef struct PULSAR_INFO_OUT {
     PULSAR_BUF_HEADER Header;
     uint16_t DriverVersion[4];  // major, minor, build, revision
@@ -90,6 +92,25 @@ typedef struct PULSAR_MODE_IN {
     uint32_t Hdr;
     uint32_t Reserved;
 } PULSAR_MODE_IN;                  // 32
+
+// SET_TARGET_MODES input (2026-11-25): the modes the seat's monitor offers, for example the
+// physical monitor's modes of a local seat. They become the monitor's target modes (the adapter
+// sets ALL_TARGET_MODES_MONITOR_COMPATIBLE, so these are the modes the session lists); a
+// REQUEST_MODE size / refresh outside the list is added to it. Count 0 clears the list (back to
+// the requested mode only). Sizes are render sizes, refresh in whole Hz.
+#define PULSAR_MAX_TARGET_MODES 32
+typedef struct PULSAR_TARGET_MODE {
+    uint32_t Width;
+    uint32_t Height;
+    uint32_t RefreshHz;
+    uint32_t Reserved;
+} PULSAR_TARGET_MODE;               // 16
+typedef struct PULSAR_TARGET_MODES_IN {
+    PULSAR_BUF_HEADER Header;
+    uint32_t Count;                    // 0..PULSAR_MAX_TARGET_MODES
+    uint32_t Reserved;
+    PULSAR_TARGET_MODE Modes[PULSAR_MAX_TARGET_MODES];
+} PULSAR_TARGET_MODES_IN;           // 528
 
 // ModeStatus (display.mode.result status)
 #define PULSAR_MODE_OK              0u
@@ -205,6 +226,8 @@ static_assert(sizeof(PULSAR_INFO_OUT) == 32, "GET_INFO");
 static_assert(sizeof(PULSAR_SEAT_CONFIG_IN) == 64, "SET_SEAT_CONFIG");
 static_assert(sizeof(PULSAR_SEAT_CONFIG_IN_V2) == 256, "SET_SEAT_CONFIG v2");
 static_assert(sizeof(PULSAR_MODE_IN) == 32, "REQUEST_MODE in");
+static_assert(sizeof(PULSAR_TARGET_MODE) == 16, "target mode");
+static_assert(sizeof(PULSAR_TARGET_MODES_IN) == 528, "SET_TARGET_MODES in");
 static_assert(sizeof(PULSAR_MODE_OUT) == 48, "REQUEST_MODE out");
 static_assert(sizeof(PULSAR_STATE_OUT) == 56, "GET_STATE");
 static_assert(sizeof(PULSAR_EVENT_OUT) == 24, "WAIT_EVENT");

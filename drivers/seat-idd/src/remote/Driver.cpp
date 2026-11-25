@@ -188,22 +188,18 @@ static NTSTATUS EvtMonitorGetDefaultModes(IDDCX_MONITOR, const IDARG_IN_GETDEFAU
     return STATUS_SUCCESS;
 }
 
-// Exactly one target mode, at the current render size (spec 40 §4.3).
+// Target modes: the SET_TARGET_MODES list plus the current / pending mode (Modes.cpp). Was: one target mode, at the current render size (spec 40 §4.3).
 static NTSTATUS EvtMonitorQueryTargetModes(IDDCX_MONITOR monitor, const IDARG_IN_QUERYTARGETMODES* in, IDARG_OUT_QUERYTARGETMODES* out)
 {
-    out->TargetModeBufferOutputCount = 1;
-    if (in->TargetModeBufferInputCount >= 1) {
-        FromMonitor(monitor)->FillTargetModes(in->pTargetModes, 1);
-    }
+    // First call with capacity 0 asks for the count; the list is the same on the second call
+    // unless SET_TARGET_MODES ran in between, which the OS answers with a new query.
+    out->TargetModeBufferOutputCount = FromMonitor(monitor)->FillTargetModes(in->pTargetModes, in->TargetModeBufferInputCount);
     return STATUS_SUCCESS;
 }
 
 static NTSTATUS EvtMonitorQueryTargetModes2(IDDCX_MONITOR monitor, const IDARG_IN_QUERYTARGETMODES2* in, IDARG_OUT_QUERYTARGETMODES* out)
 {
-    out->TargetModeBufferOutputCount = 1;
-    if (in->TargetModeBufferInputCount >= 1) {
-        FromMonitor(monitor)->FillTargetModes2(in->pTargetModes, 1);
-    }
+    out->TargetModeBufferOutputCount = FromMonitor(monitor)->FillTargetModes2(in->pTargetModes, in->TargetModeBufferInputCount);
     return STATUS_SUCCESS;
 }
 

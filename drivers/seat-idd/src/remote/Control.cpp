@@ -192,7 +192,7 @@ void AdapterContext::DeviceIoControl(WDFREQUEST request, size_t outLen, size_t i
         InitOut(o);
         memcpy(o.DriverVersion, kDriverVersion, sizeof(o.DriverVersion));
         o.IddCxVersion = m_iddcxVersion;
-        o.Flags = PULSAR_INFO_REMOTE_SESSION;
+        o.Flags = PULSAR_INFO_REMOTE_SESSION | PULSAR_INFO_TARGET_MODES;
         if (m_has110) o.Flags |= PULSAR_INFO_FP16_CAPABLE | PULSAR_INFO_HDR_CAPABLE | PULSAR_INFO_IDDCX_1_10_FUNCTIONS;
         o.MaxPipelineRate = kMaxPipelineRate;
         CompleteWith(request, o);
@@ -388,6 +388,41 @@ void AdapterContext::DeviceIoControl(WDFREQUEST request, size_t outLen, size_t i
         } else if (!NT_SUCCESS(fw)) {
             WdfRequestComplete(request, STATUS_DEVICE_BUSY);
         }
+        return;
+    }
+    case IOCTL_PULSAR_SET_TARGET_MODES: {
+        auto* in = static_cast<const PULSAR_TARGET_MODES_IN*>(inBuf);
+        if (!InputOk(in, inLen) || in->Count > PULSAR_MAX_TARGET_MODES) break;
+        std::vector<TargetMode> list;
+        bool bad = false;
+        for (uint32_t i = 0; i < in->Count; ++i) {
+            const PULSAR_TARGET_MODE& t = in->Modes[i];
+            if (t.Width < 320 || t.Height < 320 || t.Width > 16384 || t.Height > 16384 || t.RefreshHz < kMinHz || t.RefreshHz > kMaxHz ||
+                static_cast<uint64_t>(t.Width) * t.Height * t.RefreshHz > kMaxPipelineRate) {
+                bad = true;
+                break;
+            }
+            TargetMode m{t.Width, t.Height, t.RefreshHz};
+            bool dup = false;
+            for (const auto& x : list) dup = dup || x == m;
+            if (!dup) list.push_back(m);
+        }
+        if (bad) break;
+        std::lock_guard<std::mutex> control(m_control);
+        bool apply = false;
+        {
+            std::lock_guard<std::mutex> g(m_lock);
+            m_targetModes = std::move(list);
+            apply = m_adapterReady && m_monitorPresent;
+        }
+        // An existing monitor gets the new list at once; a later monitor reports it from its
+        // first QueryTargetModes. The current mode stays in the list, so no mode change here.
+        NTSTATUS st = apply ? UpdateTargetModes(nullptr) : STATUS_SUCCESS;
+        if (!NT_SUCCESS(st)) {
+            std::lock_guard<std::mutex> g(m_lock);
+            m_lastError = st;
+        }
+        WdfRequestComplete(request, st);
         return;
     }
     case IOCTL_PULSAR_SHUTDOWN_SEAT: {

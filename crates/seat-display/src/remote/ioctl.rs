@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Control channel of the own driver (spec 40 §7): IOCTL codes, the device interface
+//! Control channel of the own driver (spec 40 Â§7): IOCTL codes, the device interface
 //! GUID and the versioned buffers. Pure encode / decode, little-endian, packed.
 //!
 //! The C++ mirror is `drivers/seat-idd/public/PulsarIddShared.h`; both sides must change
@@ -86,7 +86,7 @@ impl std::fmt::Display for Guid {
 /// Device interface class of the Pulsar Split IDD (freshly generated for this project;
 /// must match `PULSAR_IDD_INTERFACE_GUID` in the driver).
 pub const PULSAR_IDD_INTERFACE: Guid = Guid::from_u128(0xb5fcb55f_1e09_4c81_a58f_0362792cfe99);
-/// Hardware id the protocol provider names (spec 40 §2.3).
+/// Hardware id the protocol provider names (spec 40 Â§2.3).
 pub const PULSAR_IDD_HARDWARE_ID: &str = "PulsarSplit_IndirectDisplay";
 
 const fn ctl_code(function: u32) -> u32 {
@@ -100,6 +100,8 @@ pub const IOCTL_REQUEST_MODE: u32 = ctl_code(0x802);
 pub const IOCTL_GET_STATE: u32 = ctl_code(0x803);
 pub const IOCTL_WAIT_EVENT: u32 = ctl_code(0x804);
 pub const IOCTL_SHUTDOWN_SEAT: u32 = ctl_code(0x805);
+/// The monitor's target-mode list (2026-11-25; driver flag [`INFO_TARGET_MODES`]).
+pub const IOCTL_SET_TARGET_MODES: u32 = ctl_code(0x806);
 
 pub const BUFFER_VERSION: u16 = 1;
 pub const COMMON_HEADER_SIZE: usize = 8;
@@ -115,6 +117,13 @@ pub const SET_SEAT_CONFIG_IN_V2_SIZE: usize = 256;
 pub const READER_SID_CHARS: usize = 96;
 pub const REQUEST_MODE_IN_SIZE: usize = 32;
 pub const REQUEST_MODE_OUT_SIZE: usize = 48;
+/// Most modes one `SET_TARGET_MODES` carries.
+pub const MAX_TARGET_MODES: usize = 32;
+pub const TARGET_MODE_SIZE: usize = 16;
+pub const SET_TARGET_MODES_IN_SIZE: usize =
+    COMMON_HEADER_SIZE + 8 + MAX_TARGET_MODES * TARGET_MODE_SIZE;
+/// The remote role's `kMaxPipelineRate` (pixels per second); a target mode above it is refused.
+pub const MAX_PIXEL_RATE: u64 = 7680 * 4320 * 120;
 pub const GET_STATE_OUT_SIZE: usize = 56;
 pub const WAIT_EVENT_OUT_SIZE: usize = 24;
 pub const EMPTY_IN_SIZE: usize = COMMON_HEADER_SIZE;
@@ -124,6 +133,8 @@ pub const INFO_FP16_CAPABLE: u32 = 1 << 0;
 pub const INFO_HDR_CAPABLE: u32 = 1 << 1;
 pub const INFO_IDDCX_1_10_FUNCTIONS: u32 = 1 << 2;
 pub const INFO_REMOTE_SESSION_DRIVER: u32 = 1 << 3;
+/// The driver understands [`IOCTL_SET_TARGET_MODES`].
+pub const INFO_TARGET_MODES: u32 = 1 << 4;
 // SET_SEAT_CONFIG flags
 pub const SEAT_HDR_ALLOWED: u32 = 1 << 0;
 pub const SEAT_ADAPTER_PINNED: u32 = 1 << 1;
@@ -135,7 +146,7 @@ pub const STATE_HDR_ACTIVE: u32 = 1 << 3;
 pub const STATE_FIRST_FRAME: u32 = 1 << 4;
 pub const STATE_SEAT_CONFIGURED: u32 = 1 << 5;
 
-// Win32 errors the driver's NTSTATUS values arrive as (spec 40 §7 error table).
+// Win32 errors the driver's NTSTATUS values arrive as (spec 40 Â§7 error table).
 pub const ERROR_FILE_NOT_FOUND: u32 = 2;
 pub const ERROR_PATH_NOT_FOUND: u32 = 3;
 pub const ERROR_ACCESS_DENIED: u32 = 5;
@@ -442,6 +453,51 @@ impl SeatConfigIn {
     }
 }
 
+/// One target mode of `SET_TARGET_MODES`: render size and whole Hz.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TargetMode {
+    pub width: u32,
+    pub height: u32,
+    pub hz: u32,
+}
+
+/// `SET_TARGET_MODES` input. Checks what the driver checks (count, 320..=16384 px, 15..=500 Hz,
+/// pixel rate) so a bad list fails here with a clear message; the driver drops duplicates.
+pub fn encode_target_modes(modes: &[TargetMode]) -> Result<Vec<u8>, DisplayError> {
+    if modes.len() > MAX_TARGET_MODES {
+        return Err(DisplayError::InvalidValue(format!(
+            "{} target modes, at most {MAX_TARGET_MODES}",
+            modes.len()
+        )));
+    }
+    let side = |v: u32| (320..=16384).contains(&v);
+    let rate = |m: &TargetMode| u64::from(m.width) * u64::from(m.height) * u64::from(m.hz);
+    if let Some(m) = modes.iter().find(|m| {
+        !side(m.width) || !side(m.height) || !(15..=500).contains(&m.hz) || rate(m) > MAX_PIXEL_RATE
+    }) {
+        return Err(DisplayError::InvalidValue(format!(
+            "target mode {}x{} at {} Hz out of range",
+            m.width, m.height, m.hz
+        )));
+    }
+    let mut w = W::new(SET_TARGET_MODES_IN_SIZE);
+    w.u32(modes.len() as u32);
+    w.u32(0); // reserved
+    for i in 0..MAX_TARGET_MODES {
+        let none = TargetMode {
+            width: 0,
+            height: 0,
+            hz: 0,
+        };
+        let m = modes.get(i).copied().unwrap_or(none);
+        w.u32(m.width);
+        w.u32(m.height);
+        w.u32(m.hz);
+        w.u32(0); // reserved
+    }
+    Ok(w.done(SET_TARGET_MODES_IN_SIZE))
+}
+
 /// `REQUEST_MODE` input: the already resolved stream mode.
 pub fn encode_request_mode(req: &ModeRequest) -> Vec<u8> {
     let mut w = W::new(REQUEST_MODE_IN_SIZE);
@@ -707,6 +763,31 @@ mod tests {
         assert_eq!(IOCTL_GET_STATE, 0x0022_E00C);
         assert_eq!(IOCTL_WAIT_EVENT, 0x0022_E010);
         assert_eq!(IOCTL_SHUTDOWN_SEAT, 0x0022_E014);
+        assert_eq!(IOCTL_SET_TARGET_MODES, 0x0022_E018);
+    }
+
+    #[test]
+    fn target_modes_layout_and_checks() {
+        assert_eq!(SET_TARGET_MODES_IN_SIZE, 528); // static_assert in PulsarIddShared.h
+        let modes = [
+            TargetMode { width: 2560, height: 1440, hz: 144 },
+            TargetMode { width: 1920, height: 1080, hz: 60 },
+        ];
+        let b = encode_target_modes(&modes).unwrap();
+        assert_eq!(b.len(), 528);
+        assert_eq!(&b[0..4], &528u32.to_le_bytes());
+        assert_eq!(&b[4..6], &1u16.to_le_bytes());
+        assert_eq!(&b[8..12], &2u32.to_le_bytes()); // Count
+        assert_eq!(&b[16..20], &2560u32.to_le_bytes()); // Modes[0].Width
+        assert_eq!(&b[24..28], &144u32.to_le_bytes()); // Modes[0].RefreshHz
+        assert_eq!(&b[32..36], &1920u32.to_le_bytes()); // Modes[1].Width
+        assert!(b[48..].iter().all(|x| *x == 0));
+        assert_eq!(&encode_target_modes(&[]).unwrap()[8..12], &0u32.to_le_bytes());
+        let many = vec![TargetMode { width: 1920, height: 1080, hz: 60 }; MAX_TARGET_MODES + 1];
+        assert!(encode_target_modes(&many).is_err());
+        assert!(encode_target_modes(&[TargetMode { width: 100, height: 1080, hz: 60 }]).is_err());
+        assert!(encode_target_modes(&[TargetMode { width: 1920, height: 1080, hz: 501 }]).is_err());
+        assert!(encode_target_modes(&[TargetMode { width: 1920, height: 1080, hz: 14 }]).is_err());
     }
 
     #[test]

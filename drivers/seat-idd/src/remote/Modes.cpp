@@ -57,14 +57,41 @@ static void FillSignal(DISPLAYCONFIG_VIDEO_SIGNAL_INFO& s, UINT w, UINT h, UINT 
     s.AdditionalSignalInfo.videoStandard = 255;
 }
 
-void AdapterContext::FillTargetModes(IDDCX_TARGET_MODE* modes, UINT count) const
+// Caller holds m_lock. The SET_TARGET_MODES list, then the current mode and extra (a mode
+// about to be applied) when they are not in it yet. Never empty once a mode exists.
+std::vector<TargetMode> AdapterContext::TargetModesLocked(const ModeState* extra) const
+{
+    std::vector<TargetMode> v = m_targetModes;
+    auto add = [&v](const ModeState& m) {
+        if (m.renderWidth == 0 || m.renderHeight == 0 || m.hz == 0) return;
+        TargetMode t{m.renderWidth, m.renderHeight, m.hz};
+        for (const auto& x : v) {
+            if (x == t) return;
+        }
+        v.push_back(t);
+    };
+    add(m_mode);
+    if (m_pendingModeRequest) add(m_pendingMode);
+    if (extra) add(*extra);
+    return v;
+}
+
+static void FillMode1(IDDCX_TARGET_MODE& mode, const TargetMode& t)
+{
+    mode = {};
+    mode.Size = sizeof(IDDCX_TARGET_MODE);
+    FillSignal(mode.TargetVideoSignalInfo.targetVideoSignalInfo, t.width, t.height, t.hz);
+    mode.RequiredBandwidth = mode.TargetVideoSignalInfo.targetVideoSignalInfo.pixelRate;
+}
+
+UINT AdapterContext::FillTargetModes(IDDCX_TARGET_MODE* modes, UINT capacity) const
 {
     std::lock_guard<std::mutex> g(m_lock);
-    for (UINT i = 0; i < count; ++i) {
-        modes[i].Size = sizeof(IDDCX_TARGET_MODE);
-        FillSignal(modes[i].TargetVideoSignalInfo.targetVideoSignalInfo, m_mode.renderWidth, m_mode.renderHeight, m_mode.hz);
-        modes[i].RequiredBandwidth = modes[i].TargetVideoSignalInfo.targetVideoSignalInfo.pixelRate;
+    const auto list = TargetModesLocked(nullptr);
+    if (modes && capacity >= list.size()) {
+        for (size_t i = 0; i < list.size(); ++i) FillMode1(modes[i], list[i]);
     }
+    return static_cast<UINT>(list.size());
 }
 
 static void FillMode2(IDDCX_TARGET_MODE2& mode, UINT w, UINT h, UINT hz, bool tenBit)
@@ -78,12 +105,50 @@ static void FillMode2(IDDCX_TARGET_MODE2& mode, UINT w, UINT h, UINT hz, bool te
                                        : IDDCX_BITS_PER_COMPONENT_8;
 }
 
-void AdapterContext::FillTargetModes2(IDDCX_TARGET_MODE2* modes, UINT count) const
+UINT AdapterContext::FillTargetModes2(IDDCX_TARGET_MODE2* modes, UINT capacity) const
 {
     std::lock_guard<std::mutex> g(m_lock);
-    for (UINT i = 0; i < count; ++i) {
-        FillMode2(modes[i], m_mode.renderWidth, m_mode.renderHeight, m_mode.hz, m_seat.hdrAllowed && m_has110);
+    const auto list = TargetModesLocked(nullptr);
+    if (modes && capacity >= list.size()) {
+        const bool tenBit = m_seat.hdrAllowed && m_has110;
+        for (size_t i = 0; i < list.size(); ++i) FillMode2(modes[i], list[i].width, list[i].height, list[i].hz, tenBit);
     }
+    return static_cast<UINT>(list.size());
+}
+
+// Tells the OS the monitor's current target-mode list (TargetModesLocked plus extra).
+// Caller holds m_control (m_monitor), not m_lock.
+NTSTATUS AdapterContext::UpdateTargetModes(const ModeState* extra)
+{
+    if (!m_monitor) {
+        return STATUS_DEVICE_NOT_READY;
+    }
+    std::vector<TargetMode> list;
+    bool tenBit;
+    {
+        std::lock_guard<std::mutex> g(m_lock);
+        list = TargetModesLocked(extra);
+        tenBit = m_seat.hdrAllowed && m_has110;
+    }
+    if (list.empty()) {
+        return STATUS_SUCCESS; // nothing to report yet (no mode at all)
+    }
+    if (m_has110) {
+        std::vector<IDDCX_TARGET_MODE2> modes(list.size());
+        for (size_t i = 0; i < list.size(); ++i) FillMode2(modes[i], list[i].width, list[i].height, list[i].hz, tenBit);
+        IDARG_IN_UPDATEMODES2 um{};
+        um.Reason = IDDCX_UPDATE_REASON_OTHER;
+        um.TargetModeCount = static_cast<UINT>(modes.size());
+        um.pTargetModes = modes.data();
+        return IddCxMonitorUpdateModes2(m_monitor, &um);
+    }
+    std::vector<IDDCX_TARGET_MODE> modes(list.size());
+    for (size_t i = 0; i < list.size(); ++i) FillMode1(modes[i], list[i]);
+    IDARG_IN_UPDATEMODES um{};
+    um.Reason = IDDCX_UPDATE_REASON_OTHER;
+    um.TargetModeCount = static_cast<UINT>(modes.size());
+    um.pTargetModes = modes.data();
+    return IddCxMonitorUpdateModes(m_monitor, &um);
 }
 
 static UINT Cie10(UINT x10000) { return x10000 * 1024u / 10000u; } // truncated (spec 40 §8.2)
@@ -103,13 +168,8 @@ NTSTATUS AdapterContext::ApplyMode(const ModeState& m)
             std::lock_guard<std::mutex> g(m_lock);
             seat = m_seat;
         }
-        IDDCX_TARGET_MODE2 mode{};
-        FillMode2(mode, m.renderWidth, m.renderHeight, m.hz, seat.hdrAllowed);
-        IDARG_IN_UPDATEMODES2 um{};
-        um.Reason = IDDCX_UPDATE_REASON_OTHER;
-        um.TargetModeCount = 1;
-        um.pTargetModes = &mode;
-        NTSTATUS st = IddCxMonitorUpdateModes2(m_monitor, &um);
+        // The target list (SET_TARGET_MODES plus current, pending and this mode) first.
+        NTSTATUS st = UpdateTargetModes(&m);
         if (!NT_SUCCESS(st)) return st;
 
         IDDCX_DISPLAYCONFIGPATH2 path{};
@@ -164,15 +224,7 @@ NTSTATUS AdapterContext::ApplyMode(const ModeState& m)
     }
 
     // Down-level (no 1.10): SDR only.
-    IDDCX_TARGET_MODE mode{};
-    mode.Size = sizeof(mode);
-    FillSignal(mode.TargetVideoSignalInfo.targetVideoSignalInfo, m.renderWidth, m.renderHeight, m.hz);
-    mode.RequiredBandwidth = mode.TargetVideoSignalInfo.targetVideoSignalInfo.pixelRate;
-    IDARG_IN_UPDATEMODES um{};
-    um.Reason = IDDCX_UPDATE_REASON_OTHER;
-    um.TargetModeCount = 1;
-    um.pTargetModes = &mode;
-    NTSTATUS st = IddCxMonitorUpdateModes(m_monitor, &um);
+    NTSTATUS st = UpdateTargetModes(&m);
     if (!NT_SUCCESS(st)) return st;
     IDDCX_DISPLAYCONFIGPATH path{};
     path.Size = sizeof(path);
