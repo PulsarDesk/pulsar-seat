@@ -37,6 +37,7 @@ when you add a doc.
 | Merge with Pulsar Split (done through step 10; step 11 = hardware tests) | [docs/agents/merge-plan.md](docs/agents/merge-plan.md) |
 | Current status / resume point | [docs/agents/status.md](docs/agents/status.md) |
 | Dated log | [docs/journal.md](docs/journal.md) |
+| A path (local seats on our IddCx display): input / audio / redirections design | [docs/design/a-path-input-audio.md](docs/design/a-path-input-audio.md) |
 | Installer (one MSI per arch), signing, updates, remote payload | [installer/README.md](installer/README.md) |
 | Release checklist (maintainer) | [docs/release/checklist.md](docs/release/checklist.md) |
 | Driver submission (attestation / WHQL CABs), signing dry run, public-repo readiness | [docs/release/driver-submission.md](docs/release/driver-submission.md), [signing-dry-run.md](docs/release/signing-dry-run.md), [public-repo.md](docs/release/public-repo.md) |
