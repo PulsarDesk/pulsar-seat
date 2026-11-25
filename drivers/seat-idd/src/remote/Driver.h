@@ -130,7 +130,7 @@ class AdapterContext;
 // One processing thread per assigned swap chain.
 class SwapChainWorker {
 public:
-    SwapChainWorker(AdapterContext* adapter, IDDCX_SWAPCHAIN swapChain, HANDLE newFrameEvent);
+    SwapChainWorker(AdapterContext* adapter, IDDCX_SWAPCHAIN swapChain, HANDLE newFrameEvent, LUID renderLuid);
     ~SwapChainWorker();
 
 private:
@@ -139,6 +139,7 @@ private:
     AdapterContext* m_adapter;
     IDDCX_SWAPCHAIN m_swapChain;
     HANDLE m_newFrame;
+    LUID m_renderLuid; // IDARG_IN_SETSWAPCHAIN::RenderAdapterLuid: the device must live there
     HANDLE m_stop;
     ComPtr<ID3D11Device5> m_device;
     ComPtr<ID3D11DeviceContext4> m_context;
@@ -156,7 +157,7 @@ public:
     NTSTATUS CreateMonitor();
     // colorKnown: the COMMITMODES2 path, which reports the colour mode (hdr is meaningful).
     void OnCommitModes(bool pathActive, const DISPLAYCONFIG_TARGET_MODE* mode, bool hdr, bool colorKnown);
-    NTSTATUS AssignSwapChain(IDDCX_SWAPCHAIN swapChain, HANDLE newFrameEvent);
+    NTSTATUS AssignSwapChain(IDDCX_SWAPCHAIN swapChain, HANDLE newFrameEvent, LUID renderLuid);
     void UnassignSwapChain();
 
     // IOCTL handlers (Control.cpp)
@@ -207,6 +208,10 @@ private:
     // SET_SEAT_CONFIG, REQUEST_MODE (ApplyMode), SHUTDOWN_SEAT and CreateMonitor.
     std::mutex m_control;
     IDDCX_MONITOR m_monitor = nullptr;   // guarded by m_control
+    // The monitor was created without an EDID: the first IddCxAdapterDisplayConfigUpdate2 for its
+    // path must carry the physical size (guarded by m_control, reset with m_monitor).
+    bool m_monitorNoEdid = false;
+    bool m_physicalSizeSent = false;
     // m_lifecycle serialises AssignSwapChain, UnassignSwapChain, SHUTDOWN_SEAT and the
     // destructor: the worker is stopped and joined before the next one starts and before
     // the channel closes. Guards m_worker, m_shutdown and the channel's Close.
@@ -237,6 +242,9 @@ private:
 
     FrameChannel m_channel;
     std::unique_ptr<SwapChainWorker> m_worker;
+    // Applies the session's initial display configuration after the monitor arrived, off the
+    // IddCx callback thread (from inside EvtIddCxAdapterInitFinished the session was dropped).
+    std::thread m_initConfigThread;
 
 };
 

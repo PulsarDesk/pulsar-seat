@@ -52,6 +52,9 @@ static void FillSignal(DISPLAYCONFIG_VIDEO_SIGNAL_INFO& s, UINT w, UINT h, UINT 
     s.pixelRate = static_cast<UINT64>(w) * h * hz;
     s.scanLineOrdering = DISPLAYCONFIG_SCANLINE_ORDERING_PROGRESSIVE;
     s.AdditionalSignalInfo.vSyncFreqDivider = 1;
+    // D3DKMDT_VSS_OTHER, as the local role. Without it IddCxMonitorArrival failed with
+    // STATUS_INVALID_PARAMETER in a provider-hosted session (test VM 2026-11-25).
+    s.AdditionalSignalInfo.videoStandard = 255;
 }
 
 void AdapterContext::FillTargetModes(IDDCX_TARGET_MODE* modes, UINT count) const
@@ -123,6 +126,15 @@ NTSTATUS AdapterContext::ApplyMode(const ModeState& m)
         path.Mode.MonitorColorMode = m.hdr ? IDDCX_DISPLAYCONFIG_MONITOR_COLORMODE_HDR10   // checked against iddcx.h 1.10
                                            : IDDCX_DISPLAYCONFIG_MONITOR_COLORMODE_SDR;
         path.MonitorScaleFactor = m.scalePercent;
+        // The first update of a path whose monitor has no EDID must carry the physical size
+        // (IddCxAdapterDisplayConfigUpdate2 remarks; without it the call fails with
+        // STATUS_INVALID_PARAMETER). It cannot change later, so it is sent once: 96 DPI from
+        // the render size.
+        if (m_monitorNoEdid && !m_physicalSizeSent) {
+            path.Flags = static_cast<IDDCX_DISPLAYCONFIGPATH2_FLAGS>(path.Flags | IDDCX_DISPLAYCONFIGPATH2_FLAGS_MONITOR_PHYSICAL_SIZE_VALID);
+            path.MonitorPhysicalSize.cx = static_cast<UINT32>((static_cast<uint64_t>(m.renderWidth) * 254u + 480u) / 960u);
+            path.MonitorPhysicalSize.cy = static_cast<UINT32>((static_cast<uint64_t>(m.renderHeight) * 254u + 480u) / 960u);
+        }
         if (m.hdr) {
             // A remote driver that declares FP16 supplies colorimetry and SDR white level.
             path.Flags = static_cast<IDDCX_DISPLAYCONFIGPATH2_FLAGS>(path.Flags | IDDCX_DISPLAYCONFIGPATH2_FLAGS_MONITOR_COLORIMETRY_VALID |
@@ -144,7 +156,11 @@ NTSTATUS AdapterContext::ApplyMode(const ModeState& m)
         IDARG_IN_ADAPTERDISPLAYCONFIGUPDATE2 up{};
         up.PathCount = 1;
         up.pPaths = &path;
-        return IddCxAdapterDisplayConfigUpdate2(m_adapter, &up);
+        st = IddCxAdapterDisplayConfigUpdate2(m_adapter, &up);
+        if (NT_SUCCESS(st) && (path.Flags & IDDCX_DISPLAYCONFIGPATH2_FLAGS_MONITOR_PHYSICAL_SIZE_VALID)) {
+            m_physicalSizeSent = true;
+        }
+        return st;
     }
 
     // Down-level (no 1.10): SDR only.

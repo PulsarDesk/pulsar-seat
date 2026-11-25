@@ -20,6 +20,7 @@ AdapterContext::AdapterContext(WDFDEVICE device) : m_device(device)
 
 AdapterContext::~AdapterContext()
 {
+    if (m_initConfigThread.joinable()) m_initConfigThread.join();
     std::lock_guard<std::mutex> l(m_lifecycle);
     m_shutdown = true;
     m_worker.reset(); // joins the worker before the channel closes
@@ -98,6 +99,26 @@ void AdapterContext::OnInitFinished(const IDARG_IN_ADAPTER_INIT_FINISHED* args)
         std::lock_guard<std::mutex> control(m_control);
         if (!m_monitor) { // SET_SEAT_CONFIG may have created it already
             st = CreateMonitor();
+            // A remote IDD sets the session's display configuration itself once the monitor
+            // arrived ("IddCx 1.4 updates for remote IDDs", scenario 1); without it the session
+            // has no active path. Done on a thread: m_control is held here and IddCx may call
+            // back (commit modes) while the configuration is applied.
+            if (NT_SUCCESS(st) && !m_initConfigThread.joinable()) {
+                m_initConfigThread = std::thread([this] {
+                    std::lock_guard<std::mutex> control(m_control);
+                    if (!m_monitor) return;
+                    ModeState m;
+                    {
+                        std::lock_guard<std::mutex> g(m_lock);
+                        m = m_mode;
+                    }
+                    NTSTATUS cs = ApplyMode(m);
+                    if (!NT_SUCCESS(cs)) {
+                        std::lock_guard<std::mutex> g(m_lock);
+                        m_lastError = cs;
+                    }
+                });
+            }
         }
     }
     if (!NT_SUCCESS(st)) {
@@ -132,6 +153,8 @@ NTSTATUS AdapterContext::CreateMonitor()
         return st;
     }
     m_monitor = out.MonitorObject;
+    m_monitorNoEdid = info.MonitorDescription.DataSize == 0;
+    m_physicalSizeSent = false;
     GetMonitorWrapper(m_monitor)->ctx = this;
     IDARG_OUT_MONITORARRIVAL arrival{};
     st = IddCxMonitorArrival(m_monitor, &arrival);
@@ -180,7 +203,7 @@ void AdapterContext::OnCommitModes(bool pathActive, const DISPLAYCONFIG_TARGET_M
     }
 }
 
-NTSTATUS AdapterContext::AssignSwapChain(IDDCX_SWAPCHAIN swapChain, HANDLE newFrameEvent)
+NTSTATUS AdapterContext::AssignSwapChain(IDDCX_SWAPCHAIN swapChain, HANDLE newFrameEvent, LUID renderLuid)
 {
     std::lock_guard<std::mutex> l(m_lifecycle);
     m_worker.reset(); // stop + join the previous worker before the next one starts
@@ -190,7 +213,7 @@ NTSTATUS AdapterContext::AssignSwapChain(IDDCX_SWAPCHAIN swapChain, HANDLE newFr
         WdfObjectDelete(reinterpret_cast<WDFOBJECT>(swapChain));
         return STATUS_SUCCESS;
     }
-    m_worker = std::make_unique<SwapChainWorker>(this, swapChain, newFrameEvent);
+    m_worker = std::make_unique<SwapChainWorker>(this, swapChain, newFrameEvent, renderLuid);
     return STATUS_SUCCESS;
 }
 

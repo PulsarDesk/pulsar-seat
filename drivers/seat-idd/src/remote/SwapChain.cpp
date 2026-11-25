@@ -11,8 +11,8 @@
 
 namespace pulsar {
 
-SwapChainWorker::SwapChainWorker(AdapterContext* adapter, IDDCX_SWAPCHAIN swapChain, HANDLE newFrameEvent)
-    : m_adapter(adapter), m_swapChain(swapChain), m_newFrame(newFrameEvent)
+SwapChainWorker::SwapChainWorker(AdapterContext* adapter, IDDCX_SWAPCHAIN swapChain, HANDLE newFrameEvent, LUID renderLuid)
+    : m_adapter(adapter), m_swapChain(swapChain), m_newFrame(newFrameEvent), m_renderLuid(renderLuid)
 {
     m_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     m_thread = std::thread([this] { Run(); });
@@ -32,11 +32,12 @@ HRESULT SwapChainWorker::CreateDevice()
     ComPtr<IDXGIFactory4> factory;
     HRESULT hr = CreateDXGIFactory2(0, IID_PPV_ARGS(&factory));
     if (FAILED(hr)) return hr;
-    // The OS picks the render adapter (honouring IddCxAdapterSetRenderAdapter); the swap
-    // chain's adapter is reported through IddCxSwapChainSetDevice's requirement that the
-    // device sits on the same LUID, so enumerate by the LUID we asked for, else default.
     ComPtr<IDXGIAdapter1> adapter;
-    LUID want = m_adapter->RenderAdapter();
+    // The swap chain lives on the adapter IddCx names in IDARG_IN_SETSWAPCHAIN; a device on
+    // another adapter makes IddCxSwapChainSetDevice fail, DWM then presents nothing and the
+    // device is removed (test VM 2026-11-25). The seat's pinned GPU only steers the OS through
+    // IddCxAdapterSetRenderAdapter.
+    LUID want = m_renderLuid;
     if (want.LowPart || want.HighPart) {
         factory->EnumAdapterByLuid(want, IID_PPV_ARGS(&adapter));
     }

@@ -209,7 +209,7 @@ static NTSTATUS EvtMonitorQueryTargetModes2(IDDCX_MONITOR monitor, const IDARG_I
 
 static NTSTATUS EvtMonitorAssignSwapChain(IDDCX_MONITOR monitor, const IDARG_IN_SETSWAPCHAIN* in)
 {
-    return FromMonitor(monitor)->AssignSwapChain(in->hSwapChain, in->hNextSurfaceAvailable);
+    return FromMonitor(monitor)->AssignSwapChain(in->hSwapChain, in->hNextSurfaceAvailable, in->RenderAdapterLuid);
 }
 
 static NTSTATUS EvtMonitorUnassignSwapChain(IDDCX_MONITOR monitor)

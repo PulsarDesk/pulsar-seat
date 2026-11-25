@@ -207,6 +207,16 @@ loads and `IddCxAdapterInitAsync` succeeds, but IddCx never finishes the
 after about 9 s: the role really needs its device from a Remote Desktop protocol stack.
 Test tool for then: `seat-display` example `idd_remote`.
 
+Test VM 2026-11-25 (Windows 11 Pro 26300 ARM64, session hosted by `crates/seat-wrds`, TEST ONLY
+probe on branch `a-path-idd`): the role starts on the device TermService creates. Fixed on the way:
+target modes carry `videoStandard` 255 (else `IddCxMonitorArrival` STATUS_INVALID_PARAMETER); the
+first `IddCxAdapterDisplayConfigUpdate2` of a monitor without EDID carries the physical size (96 DPI
+from the render size, sent once); the driver applies the initial configuration itself once the monitor
+arrived (worker thread; inside `EvtIddCxAdapterInitFinished` the session was dropped); the swap-chain
+worker creates its device on `IDARG_IN_SETSWAPCHAIN::RenderAdapterLuid` (on another adapter `SetDevice`
+failed, DWM presented nothing and the WDF verifier removed the device). Then the session's display is
+active, frames flow and Desktop Duplication in the session works.
+
 Built with the local role (one `seat-idd.dll`, ARM64 + x64, zero warnings). Source lines
 marked `VERIFY` are behaviour to check on hardware, not build questions. HYPOTHESIS
 (nothing ran): the remote role loads next to the local role from one package; IddCx 1.10
