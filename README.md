@@ -31,6 +31,13 @@ Each release has, per architecture (ARM64 and x64, both native):
 Requirements, options and recovery: [installer/README.md](installer/README.md),
 [docs/troubleshooting.md](docs/troubleshooting.md).
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
+[SignPath Foundation](https://signpath.org/) (x64 virtual display driver package; the
+application is not sent yet). Team roles, what is signed and the privacy policy:
+[docs/release/code-signing-policy.md](docs/release/code-signing-policy.md).
+
 ## Build
 
 Windows 11 (ARM64 or x64), Rust stable via rustup, [bun](https://bun.sh) (never npm),

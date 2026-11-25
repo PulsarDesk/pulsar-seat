@@ -40,6 +40,7 @@ when you add a doc.
 | A path (local seats on our IddCx display): input / audio / redirections design | [docs/design/a-path-input-audio.md](docs/design/a-path-input-audio.md) |
 | Installer (one MSI per arch), signing, updates, remote payload | [installer/README.md](installer/README.md) |
 | Release checklist (maintainer) | [docs/release/checklist.md](docs/release/checklist.md) |
+| Code signing policy (SignPath Foundation, x64 seat-idd; `.github/workflows/signpath.yml`) | [docs/release/code-signing-policy.md](docs/release/code-signing-policy.md) |
 | Driver submission (attestation / WHQL CABs), signing dry run, public-repo readiness | [docs/release/driver-submission.md](docs/release/driver-submission.md), [signing-dry-run.md](docs/release/signing-dry-run.md), [public-repo.md](docs/release/public-repo.md) |
 | Contributing / security policy (public) | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) |
 | User troubleshooting (English; Turkish copy `docs/troubleshooting.tr.md`) | [docs/troubleshooting.md](docs/troubleshooting.md) |

@@ -196,6 +196,13 @@ preference:
    signed or staged (spec 70 section 5.3, spec 90 section 11 item 2). The request e-mail
    is drafted in [docs/release/minifilter-altitude-request.md](../docs/release/minifilter-altitude-request.md)
    (not sent; Microsoft allocates only for a publicly shipping product).
+4. Exception for the **x64 `seat-idd` package only** (maintainer, 2026-11-25): a SignPath
+   Foundation release signature (free OSS programme) on the catalog and the DLL, built by
+   `.github/workflows/signpath.yml`. Possible because it is a user-mode (UMDF) driver on
+   x64; ARM64 packages need a WHQL-signed catalog and kernel drivers a Microsoft
+   signature. Steps, sources and open points:
+   [docs/release/driver-submission.md](../docs/release/driver-submission.md) "SignPath
+   Foundation (x64 seat-idd)". The staging gate below does not accept that signer yet.
 
 The full ordered release list (attestation steps, test-VM steps):
 [docs/release/checklist.md](../docs/release/checklist.md).

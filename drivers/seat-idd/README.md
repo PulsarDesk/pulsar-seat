@@ -30,6 +30,7 @@ IddCx sample was **not** copied (MS-PL is not GPL-compatible, spec 00 §3.9 item
 | `src/remote/`, `public/PulsarIddShared.h` | remote role (section "Remote role") |
 | `src/swapchain.cpp` | frame section + event (named, ACL), swap-chain thread (D3D11 on the render LUID, `IddCxSwapChainReleaseAndAcquireBuffer`, staging copy, sequence lock), hardware cursor (`IddCxMonitorSetupHardwareCursor` / `QueryHardwareCursor`) |
 | `seat-idd.inf` | both roles (remote only in the 22000+ model sections); local: root-enumerated `Root\PulsarSeatIdd`, Display class, `IndirectKmd` upper filter, `UmdfExtensions = IddCx0102`, device Security `D:P(A;;GA;;;SY)`, NTamd64 + NTarm64 |
+| `seat-idd.rc` | version resource (ProductName "Pulsar Seat", ProductVersion = Cargo workspace version): SignPath's metadata restrictions check both (`installer/scripts/signpath-config.test.ts`) |
 | `seat-idd.vcxproj` | ARM64 + x64, `WindowsUserModeDriver10.0`, UMDF 2.31, C++17 (iddcx.h is C++ only; the code is C style, COM via C++ method calls), `/INTEGRITYCHECK`, CFG, CET (x64) |
 
 ## Behaviour
@@ -158,7 +159,9 @@ takes the WUDFRd reflector service from the in-box `WUDFRD.inf` (`Include` / `Ne
 an isolated package must. `RemoveMonitor` gives the slot back unchanged when
 `IddCxMonitorDeparture` fails; a failed `IddCxSwapChainFinishedProcessingFrame` ends the
 swap-chain thread (the OS assigns a new swap chain). Then attestation signing (Partner
-Center + EV certificate). Never test-sign on the dev box or the test PC.
+Center + EV certificate); for the **x64** package the SignPath Foundation route instead
+(`.github/workflows/signpath.yml`, docs/release/driver-submission.md "SignPath Foundation
+(x64 seat-idd)"; maintainer, 2026-11-25). Never test-sign on the dev box or the test PC.
 ## Install (installer, after signing)
 
 1. `pnputil /add-driver seat-idd.inf /install`

@@ -120,7 +120,7 @@ Routes (check prices / eligibility on the day; HYPOTHESIS where marked):
 | Route | Cost | Notes |
 | --- | --- | --- |
 | Azure Artifact Signing (ex Trusted Signing) | ~US$10 / month | Cheapest; cloud HSM, CI-friendly. **Individual** identity validation reported open only in the USA / Canada (2026); organisations in more countries. Not usable for the hardware dashboard (driver attestation). |
-| SignPath Foundation (free for OSS) | free | HYPOTHESIS: certificate issued to the foundation, project must meet their OSS policy, builds must come from their CI integration (GitHub Actions). Check terms. |
+| SignPath Foundation (free for OSS) | free | Certificate issued to SignPath Foundation (shown as the publisher); OSI licence, no proprietary parts, roles + MFA + a public code signing policy, builds only from GitHub-hosted runners of this repository, every request approved by hand (terms read 2026-11-25). Chosen first for the **x64 `seat-idd` driver package** (maintainer, 2026-11-25): [driver-submission.md](driver-submission.md) "SignPath Foundation", [code-signing-policy.md](code-signing-policy.md), `.github/workflows/signpath.yml`. Not usable for ARM64 driver packages or kernel drivers (Microsoft signature required). |
 | Certum Open Source Code Signing | low (≈ tens of € / year) | HYPOTHESIS: individual OSS developers, smart card or cloud key; OV-level (SmartScreen reputation builds slowly). |
 | Commercial OV / EV certificate (DigiCert, Sectigo, GlobalSign, SSL.com …) | ≈ US$300–600+ / year | **EV is required anyway for driver attestation** (hardware dashboard account needs ≥ 1 EV certificate), so one EV certificate can cover both. |
 
@@ -173,7 +173,10 @@ Routes (check prices / eligibility on the day; HYPOTHESIS where marked):
 ## 5. Driver packages — [drivers] [decision]
 
 None ships today; the installer stages only Microsoft-signed packages. Full procedure:
-[driver-submission.md](driver-submission.md). Per driver (`seat-input-filter`,
+[driver-submission.md](driver-submission.md). Exception in preparation (2026-11-25): the
+x64 `seat-idd` package through SignPath Foundation (driver-submission.md, "SignPath
+Foundation (x64 seat-idd)", maintainer checklist there); the staging gates do not accept
+that signer yet. Per driver (`seat-input-filter`,
 `seat-idd`, `seat-storage-filter`, `seat-wfp`, `split-pad`):
 
 1. [ ] Maintainer OK for the driver (the storage minifilter is an exception to

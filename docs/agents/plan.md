@@ -76,7 +76,9 @@ otherwise:
 - **Credential provider:** build it. **Second loopback listener with NLA off** for
   passwordless seats: build it. Release blockers: clear them.
 - **Driver signing:** test-signing in a Hyper-V VM now; Microsoft attestation before the
-  release. Enabling Hyper-V on the dev laptop is a system change and needs a reboot, so
+  release. Amended 2026-11-25 (maintainer): the x64 `seat-idd` package (UMDF) goes through
+  the SignPath Foundation free OSS programme instead (docs/release/driver-submission.md);
+  ARM64 packages and kernel drivers stay on attestation / WHQL. Enabling Hyper-V on the dev laptop is a system change and needs a reboot, so
   agree the timing with the maintainer first.
 - **USB storage:** "same as the reference". The reference uses a file-system minifilter
   (spec 70), so the minifilter stays as an approved exception. It falls back to
