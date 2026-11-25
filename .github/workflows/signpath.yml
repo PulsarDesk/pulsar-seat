@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Release signing of the x64 seat-idd driver package (UMDF IddCx) through the SignPath
+# Foundation free OSS programme (docs/release/code-signing-policy.md,
+# docs/release/driver-submission.md "SignPath Foundation").
+#
+# Off by default: runs only on a manual dispatch or a v* tag. Every job runs on a
+# GitHub-hosted runner of this repository (SignPath's origin verification for OSS projects
+# requires that for every job leading up to the signing request). The unsigned package is
+# uploaded as a workflow artifact; when the SignPath configuration exists (repository
+# secret SIGNPATH_API_TOKEN, variables SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG,
+# SIGNPATH_SIGNING_POLICY_SLUG, optional SIGNPATH_ARTIFACT_CONFIGURATION_SLUG) the job
+# submits a signing request, waits for the manual approval in SignPath (an Approver of
+# the code signing policy) and checks and uploads the signed package. Without the
+# configuration the signing steps are skipped and the run stays green.
+#
+# Scope: the x64 package only. The ARM64 package and every kernel driver need a Microsoft
+# signature (attestation / WHQL): Windows on ARM64 requires a WHQL-signed catalog for a
+# release driver package, and kernel-mode code needs a Microsoft signature with Secure Boot
+# on. Nothing here installs or loads a driver.
+#
+# The SignPath action is pinned by full commit SHA (tag v3.2, 2026-11-20). Not run yet;
+# runner facts as in ci.yml.
+
+name: signpath
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: "Submit the signing request (needs the SignPath configuration)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  # The SignPath connector reads the job details and downloads the artifact with this
+  # run's token (also needed when the SignPath GitHub App is not installed).
+  actions: read
+
+concurrency:
+  group: signpath-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BUN_VERSION: "1.4.4"
+  WDK_VERSION: "10.0.28000.0"
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  seat-idd-x64:
+    name: seat-idd (x64, SignPath)
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      # Same toolchain as ci.yml's drivers job (VS 2026 Build Tools 18.11.3 + SDK / WDK
+      # 10.0.28000); x64 parts only.
+      - name: Install VS 2026 Build Tools + Windows SDK / WDK 10.0.28000
+        run: |
+          $vs = "--quiet --wait --norestart --nocache --add Microsoft.VisualStudio.Workload.VCTools " +
+                "--add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 " +
+                "--add Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre"
+          winget install --id Microsoft.VisualStudio.BuildTools --exact --version 18.11.3 --accept-package-agreements --accept-source-agreements --disable-interactivity --override $vs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($id in "Microsoft.WindowsSDK.10.0.28000", "Microsoft.WindowsWDK.10.0.28000") {
+            winget install --id $id --exact --accept-package-agreements --accept-source-agreements --disable-interactivity
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $kits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10"
+          if (-not (Test-Path (Join-Path $kits "build\10.0.28000.0\bin\Microsoft.DriverKit.Build.Tasks.18.0.dll"))) {
+            Write-Error "WDK 10.0.28000 MSBuild tasks for VS 18 not found"; exit 1
+          }
+      # Rebuild, zero warnings, infverif /w + /u, ApiValidator, PE machine; inf2cat makes
+      # the unsigned seat-idd.cat inside msbuild.
+      - name: Build seat-idd (x64 Release)
+        run: ./installer/scripts/build-drivers.ps1 -Platforms x64 -Configurations Release -Projects seat-idd
+      - name: Check PE machine (payload checker)
+        run: bun installer/scripts/check-payload.ts --arch x64 --machine-only target/drivers/x64/Release/seat-idd
+      # The package exactly as SignPath sees it: the artifact zip holds seat-idd.inf,
+      # seat-idd.dll and seat-idd.cat at its root (.signpath/artifact-configurations/
+      # seat-idd-x64.xml). The version parameter is the Cargo workspace version, which the
+      # DLL's ProductVersion must match (installer/scripts/signpath-config.test.ts).
+      - name: Stage the unsigned package
+        id: stage
+        run: |
+          $pkg = "target/drivers/x64/Release/seat-idd/seat-idd"
+          $out = "target/signpath/seat-idd-x64"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          foreach ($n in "seat-idd.inf", "seat-idd.dll", "seat-idd.cat") {
+            if (-not (Test-Path "$pkg/$n")) { Write-Error "package is missing $n"; exit 1 }
+            Copy-Item "$pkg/$n" $out
+          }
+          $toml = Get-Content Cargo.toml -Raw
+          if ($toml -notmatch '(?ms)^\[workspace\.package\][^\[]*?^version\s*=\s*"([^"]+)"') { Write-Error "no [workspace.package] version"; exit 1 }
+          $version = $Matches[1]
+          $pv = (Get-Item "$out/seat-idd.dll").VersionInfo.ProductVersion
+          if ($pv -ne $version) { Write-Error "seat-idd.dll ProductVersion '$pv' is not the workspace version '$version'"; exit 1 }
+          "version=$version" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+          Get-ChildItem $out | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name }
+      - name: Upload the unsigned package
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: seat-idd-x64-unsigned
+          path: target/signpath/seat-idd-x64
+          if-no-files-found: error
+      # Secrets cannot appear in an `if:`; this step only reports whether every value is
+      # set (never prints one).
+      - name: SignPath configuration present
+        id: cfg
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          WANT_SIGN: ${{ github.event_name == 'push' || inputs.sign }}
+        run: |
+          $missing = @("SIGNPATH_API_TOKEN", "SIGNPATH_ORGANIZATION_ID", "SIGNPATH_PROJECT_SLUG", "SIGNPATH_SIGNING_POLICY_SLUG") |
+            Where-Object { -not [Environment]::GetEnvironmentVariable($_) }
+          $ready = ($env:WANT_SIGN -eq "true") -and -not $missing
+          if ($missing) { Write-Host "::notice::SignPath signing skipped: not configured ($($missing -join ', '))" }
+          elseif (-not $ready) { Write-Host "::notice::SignPath signing skipped: sign = false" }
+          "ready=$($ready.ToString().ToLower())" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+      # Waits for the Approver's manual approval in SignPath (wait-for-completion-timeout:
+      # 1 hour), then downloads and unpacks the signed package.
+      - name: Submit the SignPath signing request
+        id: signpath
+        if: steps.cfg.outputs.ready == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.stage.outputs.version }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: target/signpath/seat-idd-x64-signed
+      # The catalog must carry a valid Authenticode signature (SignPath Foundation's
+      # certificate, RFC 3161 timestamp) and the DLL must be a member of it; the DLL's own
+      # embedded signature must verify too. The INF must be unchanged (the catalog
+      # hashes it).
+      - name: Verify the signed package
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $dir = "target/signpath/seat-idd-x64-signed"
+          $unsigned = "target/signpath/seat-idd-x64"
+          $signtool = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin\$env:WDK_VERSION\x64\signtool.exe") | Select-Object -First 1
+          if (-not $signtool) { Write-Error "signtool not found"; exit 1 }
+          & $signtool.FullName verify /pa /tw /v "$dir/seat-idd.cat"
+          & $signtool.FullName verify /pa /tw /v /c "$dir/seat-idd.cat" "$dir/seat-idd.dll"
+          & $signtool.FullName verify /pa /tw /v "$dir/seat-idd.dll"
+          foreach ($n in "seat-idd.cat", "seat-idd.dll") {
+            $sig = Get-AuthenticodeSignature "$dir/$n"
+            if ($sig.Status -ne "Valid") { Write-Error "$n Authenticode $($sig.Status)"; exit 1 }
+            if ($sig.SignerCertificate.Subject -notmatch "SignPath Foundation") { Write-Error "$n signer is $($sig.SignerCertificate.Subject)"; exit 1 }
+            if (-not $sig.TimeStamperCertificate) { Write-Error "$n has no timestamp"; exit 1 }
+          }
+          if ((Get-FileHash "$dir/seat-idd.inf").Hash -ne (Get-FileHash "$unsigned/seat-idd.inf").Hash) { Write-Error "seat-idd.inf changed during signing"; exit 1 }
+          Get-ChildItem $dir | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name }
+      - name: Upload the signed package
+        if: steps.cfg.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: seat-idd-x64-signpath
+          path: target/signpath/seat-idd-x64-signed
+          if-no-files-found: error

@@ -101,6 +101,10 @@
     <FilesToPackage Include="$(TargetPath)" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Version resource: product name / version for the SignPath metadata restrictions. -->
+    <ResourceCompile Include="seat-idd.rc" />
+  </ItemGroup>
+  <ItemGroup>
     <Inf Include="seat-idd.inf" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

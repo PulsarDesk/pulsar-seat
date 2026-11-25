@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// Version resource of seat-idd.dll. The SignPath Foundation signing policy restricts the
+// product name and version of every binary it signs (docs/release/code-signing-policy.md,
+// .signpath/artifact-configurations/seat-idd-x64.xml): ProductName must stay
+// "Pulsar Seat" and ProductVersion must equal the Cargo [workspace.package] version.
+// installer/scripts/signpath-config.test.ts checks both.
+
+#include <winver.h>
+
+#define SEAT_IDD_VERSION_BIN 0,1,0,0
+#define SEAT_IDD_VERSION_STR "0.1.0"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION SEAT_IDD_VERSION_BIN
+ PRODUCTVERSION SEAT_IDD_VERSION_BIN
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DLL
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "Pulsar Seat contributors"
+            VALUE "FileDescription", "Pulsar Seat IddCx display driver"
+            VALUE "FileVersion", SEAT_IDD_VERSION_STR
+            VALUE "InternalName", "seat-idd"
+            VALUE "LegalCopyright", "GPL-3.0-only"
+            VALUE "OriginalFilename", "seat-idd.dll"
+            VALUE "ProductName", "Pulsar Seat"
+            VALUE "ProductVersion", SEAT_IDD_VERSION_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

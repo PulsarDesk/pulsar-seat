@@ -22,7 +22,7 @@
 //     checks
 //   - `${{ ... }}` expressions are balanced; no tabs (YAML forbids them for indentation)
 //   - every file build-installer.ps1 requires in the payload is named in the workflow
-//     (`lintPayloadCoverage`)
+//     (`lintPayloadCoverage`; only for a workflow that runs build-installer.ps1)
 
 const TOP_KEYS = new Set(["name", "run-name", "on", "permissions", "env", "defaults", "concurrency", "jobs"]);
 const JOB_KEYS = new Set([
@@ -232,7 +232,10 @@ if (import.meta.main) {
   const findings = lintWorkflow(text);
   if (localFile) findings.push(...lintLocalCoverage(text, await Bun.file(localFile).text()));
   const installer = Bun.file("installer/scripts/build-installer.ps1");
-  if (await installer.exists()) findings.push(...lintPayloadCoverage(text, await installer.text()));
+  // Only for a workflow that builds the MSI (ci.yml); signpath.yml signs a driver package.
+  if ((await installer.exists()) && text.includes("installer/scripts/build-installer.ps1")) {
+    findings.push(...lintPayloadCoverage(text, await installer.text()));
+  }
   for (const x of findings) console.error(`${file}: ${x.where}: ${x.msg}`);
   if (findings.length) {
     console.error(`${findings.length} problem(s)`);

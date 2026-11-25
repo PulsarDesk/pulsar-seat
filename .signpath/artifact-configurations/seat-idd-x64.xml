@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+
+  SignPath artifact configuration for the x64 seat-idd driver package
+  (.github/workflows/signpath.yml, job seat-idd-x64). SignPath reads artifact
+  configurations from the SignPath project, not from this repository: this file is the
+  reviewed source the maintainer pastes into the project's artifact configuration
+  (slug: the repository variable SIGNPATH_ARTIFACT_CONFIGURATION_SLUG, or the project's
+  default configuration). Change both together; installer/scripts/signpath-config.test.ts
+  checks this file against the workflow and the DLL's version resource.
+
+  Input: the GitHub workflow artifact "seat-idd-x64-unsigned", a ZIP archive (the
+  upload-artifact default) with seat-idd.inf, seat-idd.dll and seat-idd.cat at its root.
+  - seat-idd.dll gets an embedded Authenticode signature (product name / version
+    restricted, as the SignPath Foundation terms require for every signed binary).
+  - seat-idd.cat (made by inf2cat over the INF and the DLL) gets the release signature
+    that PnP installation checks. The catalog stores the DLL's Authenticode (PE image)
+    hash, which leaves the signature out, so signing the DLL does not break the catalog.
+  - seat-idd.inf is not changed (the catalog hashes it).
+  Parameter "version": the Cargo [workspace.package] version, passed by the workflow.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="seat-idd.dll" product-name="Pulsar Seat" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <catalog-file path="seat-idd.cat">
+      <authenticode-sign />
+    </catalog-file>
+  </zip-file>
+</artifact-configuration>

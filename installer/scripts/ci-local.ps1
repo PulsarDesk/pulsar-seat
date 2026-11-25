@@ -94,6 +94,7 @@ try {
     # Structure of ci.yml, plus: every job / installer script there has its counterpart in
     # this file (sections "# ---- <job> job", or a "# ci-local skips:" line).
     Gate "workflow lint" { Run bun installer/scripts/lint-ci.ts .github/workflows/ci.yml --local installer/scripts/ci-local.ps1 }
+    Gate "workflow lint (signpath.yml)" { Run bun installer/scripts/lint-ci.ts .github/workflows/signpath.yml }
     Gate "bun install" { Run bun install --frozen-lockfile }
 
     # ---- rust job

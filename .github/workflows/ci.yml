@@ -192,6 +192,9 @@ jobs:
       # counterpart in ci-local.ps1 (or is listed there as skipped, with the reason).
       - name: Workflow lint (this file)
         run: bun installer/scripts/lint-ci.ts .github/workflows/ci.yml --local installer/scripts/ci-local.ps1
+      # The SignPath release-signing workflow (x64 seat-idd; docs/release/code-signing-policy.md).
+      - name: Workflow lint (signpath.yml)
+        run: bun installer/scripts/lint-ci.ts .github/workflows/signpath.yml
       # Nothing that must not be public: local paths, keys, tokens, binaries, missing
       # licence / contributing files (docs/release/public-repo.md).
       - name: Public-repository scan
