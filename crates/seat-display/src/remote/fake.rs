@@ -310,6 +310,10 @@ struct Dev {
     shut_down: bool,
     /// Raw `SET_TARGET_MODES` count of the last call.
     target_modes: Option<u32>,
+    /// `applied_mode_id` of `GET_STATE`.
+    applied: u32,
+    /// A mode answered `MODE_ACCEPTED`, committed at the next `GET_STATE`.
+    accepted: Option<ModeOut>,
     polls: u32,
     ready_after: Option<u32>,
     events: VecDeque<EventOut>,
@@ -322,6 +326,8 @@ struct IoState {
     next: isize,
     fail_next: Option<u32>,
     fp16: bool,
+    /// `REQUEST_MODE` answers `MODE_ACCEPTED` and commits later (the driver since 2026-11-25).
+    accept_modes: bool,
 }
 
 impl Default for IoState {
@@ -332,6 +338,7 @@ impl Default for IoState {
             next: 1,
             fail_next: None,
             fp16: true,
+            accept_modes: false,
         }
     }
 }
@@ -349,6 +356,10 @@ impl FakeDeviceIo {
         for d in lock(&self.0).devices.values_mut() {
             d.ready_after = Some(n);
         }
+    }
+    /// `REQUEST_MODE` answers `MODE_ACCEPTED`; the next `GET_STATE` reports the commit.
+    pub fn set_accept_modes(&self, on: bool) {
+        lock(&self.0).accept_modes = on;
     }
     pub fn set_fp16(&self, fp16: bool) {
         lock(&self.0).fp16 = fp16;
@@ -437,6 +448,7 @@ impl DeviceIo for FakeDeviceIo {
             return Err(ioctl::error_from_win32(e, "ioctl"));
         }
         let fp16 = s.fp16;
+        let accept_modes = s.accept_modes;
         let session = *s
             .handles
             .get(&h.raw())
@@ -482,6 +494,16 @@ impl DeviceIo for FakeDeviceIo {
                     return Err(ioctl::error_from_win32(ioctl::ERROR_NOT_READY, "GET_STATE"));
                 }
                 d.polls += 1;
+                if let Some(o) = d.accepted.take() {
+                    d.mode = Some(o);
+                    d.applied = o.request_id;
+                    d.flags |= ioctl::STATE_PATH_ACTIVE;
+                    if o.hdr {
+                        d.flags |= ioctl::STATE_HDR_ACTIVE;
+                    } else {
+                        d.flags &= !ioctl::STATE_HDR_ACTIVE;
+                    }
+                }
                 if d.ready_after.is_some_and(|n| d.polls >= n) {
                     d.flags |= ioctl::STATE_MONITOR_PRESENT
                         | ioctl::STATE_PATH_ACTIVE
@@ -501,6 +523,7 @@ impl DeviceIo for FakeDeviceIo {
                         dxgi_format: m.map_or(0, |m| m.format.dxgi()),
                         frame_number: d.frame,
                         last_error: 0,
+                        applied_mode_id: d.applied,
                     }
                     .encode(),
                 )
@@ -521,6 +544,7 @@ impl DeviceIo for FakeDeviceIo {
                     } else {
                         ModeStatus::Ok
                     },
+                    accepted: false,
                     width: r.width,
                     height: r.height,
                     hz: r.hz,
@@ -530,7 +554,17 @@ impl DeviceIo for FakeDeviceIo {
                     format: FrameFormat::for_hdr(hdr),
                     scale_percent: 100,
                 };
+                if accept_modes {
+                    d.accepted = Some(o);
+                    let a = ModeOut {
+                        status: ModeStatus::Ok,
+                        accepted: true,
+                        ..o
+                    };
+                    return put(out, &a.encode());
+                }
                 d.mode = Some(o);
+                d.applied = o.request_id;
                 d.flags |= ioctl::STATE_PATH_ACTIVE;
                 if hdr {
                     d.flags |= ioctl::STATE_HDR_ACTIVE;

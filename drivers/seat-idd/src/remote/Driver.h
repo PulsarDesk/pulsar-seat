@@ -169,7 +169,6 @@ public:
 
     // IOCTL handlers (Control.cpp)
     void DeviceIoControl(WDFREQUEST request, size_t outLen, size_t inLen, ULONG code);
-    void CancelPendingMode(WDFREQUEST request);
 
     // Mode rules (Modes.cpp)
     ModeState ComputeMode(UINT w, UINT h, UINT hz, bool wantHdr) const;
@@ -195,13 +194,9 @@ public:
 private:
     void Event(uint32_t kind, uint32_t data0);
     void DrainEvents();
-    // Pending REQUEST_MODE, all under m_lock. Take...Locked returns the request to finish
-    // (after releasing m_lock) or nullptr; while the request is not yet marked cancelable
-    // it only records the status, and the REQUEST_MODE handler finishes it after marking.
-    WDFREQUEST TakePendingModeLocked(uint32_t status, PULSAR_MODE_OUT* out);
+    // Accepted REQUEST_MODE, all under m_lock (the request itself is completed at once).
+    void FinishAcceptedModeLocked(uint32_t status);
     bool PendingModeCommittedLocked(uint32_t* status) const;
-    static void FinishModeRequest(WDFREQUEST req, const PULSAR_MODE_OUT& out);
-    void FinishTaken(WDFREQUEST req, const PULSAR_MODE_OUT& out);
     uint32_t StateFlags() const;
 
     WDFDEVICE m_device;
@@ -236,11 +231,9 @@ private:
     std::vector<TargetMode> m_targetModes;
     std::vector<TargetMode> TargetModesLocked(const ModeState* extra) const;
     NTSTATUS UpdateTargetModes(const ModeState* extra); // caller holds m_control
-    WDFREQUEST m_pendingModeRequest = nullptr;
     uint32_t m_pendingModeId = 0;
-    bool m_pendingModeArmed = false;     // WdfRequestMarkCancelableEx succeeded
-    bool m_pendingModeDeferred = false;  // completion requested before it was armed
-    uint32_t m_pendingModeDeferredStatus = 0;
+    bool m_modeAccepted = false;         // m_pendingMode went to the OS, commit outstanding
+    uint32_t m_appliedModeId = 0;        // last REQUEST_MODE the OS committed (GET_STATE)
     UINT m_committedHz = 0;              // refresh of the last committed path
     bool m_lastCommitColorKnown = false;
     bool m_adapterReady = false;

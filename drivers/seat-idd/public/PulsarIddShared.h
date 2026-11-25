@@ -120,6 +120,9 @@ typedef struct PULSAR_TARGET_MODES_IN {
 #define PULSAR_MODE_REJECTED        4u
 #define PULSAR_MODE_TIMEOUT         5u
 #define PULSAR_MODE_UNSUPPORTED     6u
+// REQUEST_MODE answers at once (2026-11-25): ACCEPTED = handed to the OS, the commit follows
+// (GET_STATE AppliedModeId, PULSAR_EVENT_MODE_APPLIED / _REJECTED with the request id).
+#define PULSAR_MODE_ACCEPTED        7u
 
 typedef struct PULSAR_MODE_OUT {
     PULSAR_BUF_HEADER Header;
@@ -151,7 +154,7 @@ typedef struct PULSAR_STATE_OUT {
     uint32_t RenderWidth;
     uint32_t RenderHeight;
     uint32_t DxgiFormat;   // 0 = no committed mode
-    uint32_t Reserved0;
+    uint32_t AppliedModeId; // last REQUEST_MODE the OS committed (2026-11-25; was Reserved0 = 0)
     uint64_t FrameNumber;
     uint32_t LastError;    // last NTSTATUS, 0 = none
     uint32_t Reserved1;

@@ -171,8 +171,7 @@ NTSTATUS AdapterContext::CreateMonitor()
 void AdapterContext::OnCommitModes(bool pathActive, const DISPLAYCONFIG_TARGET_MODE* mode, bool hdr, bool colorKnown)
 {
     bool becameActive = false;
-    WDFREQUEST finish = nullptr;
-    PULSAR_MODE_OUT out{};
+    bool applied = false;
     {
         std::lock_guard<std::mutex> g(m_lock);
         becameActive = pathActive && !m_pathActive;
@@ -186,20 +185,19 @@ void AdapterContext::OnCommitModes(bool pathActive, const DISPLAYCONFIG_TARGET_M
             const auto& v = s.vSyncFreq;
             m_committedHz = v.Denominator ? (v.Numerator + v.Denominator / 2) / v.Denominator : 0;
         }
-        // A pended REQUEST_MODE completes once its size, refresh and colour mode are
+        // An accepted REQUEST_MODE is applied once its size, refresh and colour mode are
         // committed (not on an unrelated commit that only shares the size).
         uint32_t status = PULSAR_MODE_OK;
-        if (m_pendingModeRequest && PendingModeCommittedLocked(&status)) {
-            m_mode = m_pendingMode;
-            m_mode.hdr = m_hdrActive;
-            finish = TakePendingModeLocked(status, &out);
+        if (m_modeAccepted && PendingModeCommittedLocked(&status)) {
+            FinishAcceptedModeLocked(status);
+            applied = true;
         }
     }
     if (becameActive) {
         Event(PULSAR_EVENT_READY, 2);
     }
-    if (finish) {
-        FinishTaken(finish, out);
+    if (applied) {
+        DrainEvents();
     }
 }
 

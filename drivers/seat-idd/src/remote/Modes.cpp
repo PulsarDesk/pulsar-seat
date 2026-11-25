@@ -71,7 +71,7 @@ std::vector<TargetMode> AdapterContext::TargetModesLocked(const ModeState* extra
         v.push_back(t);
     };
     add(m_mode);
-    if (m_pendingModeRequest) add(m_pendingMode);
+    if (m_modeAccepted) add(m_pendingMode);
     if (extra) add(*extra);
     return v;
 }

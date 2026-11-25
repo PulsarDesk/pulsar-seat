@@ -41,44 +41,30 @@ template <typename T> static void CompleteWith(WDFREQUEST req, const T& out)
     WdfRequestCompleteWithInformation(req, STATUS_SUCCESS, sizeof(T));
 }
 
-// Caller holds m_lock. Never touches the WDF request itself.
-WDFREQUEST AdapterContext::TakePendingModeLocked(uint32_t status, PULSAR_MODE_OUT* out)
+// Caller holds m_lock. The accepted REQUEST_MODE is done (committed, or given up): record the
+// result for GET_STATE (AppliedModeId) and queue the event; DrainEvents delivers it once m_lock
+// is released.
+void AdapterContext::FinishAcceptedModeLocked(uint32_t status)
 {
-    if (!m_pendingModeRequest) {
-        return nullptr;
+    if (!m_modeAccepted) {
+        return;
     }
-    if (!m_pendingModeArmed) {
-        // Not yet cancelable: the REQUEST_MODE handler finishes it right after marking.
-        m_pendingModeDeferred = true;
-        m_pendingModeDeferredStatus = status;
-        return nullptr;
+    m_modeAccepted = false;
+    const bool ok = status == PULSAR_MODE_OK || status == PULSAR_MODE_OK_SDR_FALLBACK;
+    if (ok) {
+        m_mode = m_pendingMode;
+        m_mode.hdr = m_hdrActive;
+        m_appliedModeId = m_pendingModeId;
     }
-    InitOut(*out);
-    out->RequestId = m_pendingModeId;
-    out->Status = status;
-    out->Width = m_mode.width;
-    out->Height = m_mode.height;
-    out->RefreshHz = m_mode.hz;
-    out->Hdr = m_hdrActive ? 1 : 0;
-    out->RenderWidth = m_mode.renderWidth;
-    out->RenderHeight = m_mode.renderHeight;
-    out->DxgiFormat = m_hdrActive ? DXGI_FORMAT_R16G16B16A16_FLOAT : DXGI_FORMAT_B8G8R8A8_UNORM;
-    out->ScalePercent = m_mode.scalePercent;
-    WDFREQUEST req = m_pendingModeRequest;
-    m_pendingModeRequest = nullptr;
-    m_pendingModeArmed = false;
-    m_pendingModeDeferred = false;
-
     PULSAR_EVENT_OUT e;
     InitOut(e);
-    e.Kind = (status == PULSAR_MODE_OK || status == PULSAR_MODE_OK_SDR_FALLBACK) ? PULSAR_EVENT_MODE_APPLIED : PULSAR_EVENT_MODE_REJECTED;
-    e.Data0 = out->RequestId;
+    e.Kind = ok ? PULSAR_EVENT_MODE_APPLIED : PULSAR_EVENT_MODE_REJECTED;
+    e.Data0 = m_pendingModeId;
     e.Data1 = m_frameNumber;
     if (m_events.size() >= 64) {
         m_events.pop_front();
     }
-    m_events.push_back(e); // delivered by DrainEvents once m_lock is released
-    return req;
+    m_events.push_back(e);
 }
 
 // Caller holds m_lock. True when the committed path equals the pending target mode.
@@ -99,44 +85,6 @@ bool AdapterContext::PendingModeCommittedLocked(uint32_t* status) const
         return true;
     }
     return false;
-}
-
-// Without m_lock. A request already in its cancel routine is completed there.
-void AdapterContext::FinishModeRequest(WDFREQUEST req, const PULSAR_MODE_OUT& out)
-{
-    if (NT_SUCCESS(WdfRequestUnmarkCancelable(req))) {
-        CompleteWith(req, out);
-    }
-}
-
-void AdapterContext::FinishTaken(WDFREQUEST req, const PULSAR_MODE_OUT& out)
-{
-    if (req) {
-        FinishModeRequest(req, out);
-    }
-    DrainEvents();
-}
-
-// Cancel routine (runs only after WdfRequestMarkCancelableEx succeeded). Takes m_lock,
-// so nothing that can run it synchronously may hold m_lock.
-void AdapterContext::CancelPendingMode(WDFREQUEST request)
-{
-    {
-        std::lock_guard<std::mutex> g(m_lock);
-        if (m_pendingModeRequest == request) {
-            m_pendingModeRequest = nullptr; // never touch the handle again after completion
-            m_pendingModeArmed = false;
-            m_pendingModeDeferred = false;
-        }
-    }
-    WdfRequestComplete(request, STATUS_CANCELLED);
-}
-
-static VOID EvtModeRequestCancel(WDFREQUEST request)
-{
-    // The service gave up (its 5 s timeout cancels the I/O).
-    WDFDEVICE dev = WdfIoQueueGetDevice(WdfRequestGetIoQueue(request));
-    GetDeviceWrapper(dev)->ctx->CancelPendingMode(request);
 }
 
 // Reader SID of a v2 SET_SEAT_CONFIG: NUL-terminated inside the array, only S, digits and
@@ -260,85 +208,66 @@ void AdapterContext::DeviceIoControl(WDFREQUEST request, size_t outLen, size_t i
         if (in->Width < 320 || in->Height < 320 || in->Width > 16384 || in->Height > 16384 || in->RefreshHz < kMinHz || in->RefreshHz > kMaxHz) {
             break; // the service clamps first; anything else is a bad request
         }
+        // Answered at once, never held until the OS commits: a REQUEST_MODE pended in the
+        // IddCx I/O queue held the commit back until the request went away (test VM
+        // 2026-11-25: the commit came exactly when the client's 5 s timeout cancelled it).
+        // ACCEPTED means the configuration went to the OS; the commit shows in GET_STATE
+        // (AppliedModeId) and as PULSAR_EVENT_MODE_APPLIED. A newer request replaces one that
+        // still waits for its commit.
         ModeState m;
-        NTSTATUS early = STATUS_SUCCESS; // completed below, outside the lock
+        bool ready = false;
         {
             std::lock_guard<std::mutex> g(m_lock);
-            if (!m_seat.configured || !m_adapterReady || !m_monitorPresent) {
-                early = STATUS_DEVICE_NOT_READY;
-            } else if (m_pendingModeRequest) {
-                early = STATUS_DEVICE_BUSY;
-            } else {
+            ready = m_seat.configured && m_adapterReady && m_monitorPresent;
+            if (ready) {
                 m = ComputeMode(in->Width, in->Height, in->RefreshHz, in->Hdr != 0);
-                // Stored first, armed after marking (outside the lock, see below).
                 m_pendingMode = m;
                 m_pendingModeId = in->RequestId;
-                m_pendingModeRequest = request;
-                m_pendingModeArmed = false;
-                m_pendingModeDeferred = false;
+                m_modeAccepted = true;
             }
         }
-        if (early != STATUS_SUCCESS) {
-            WdfRequestComplete(request, early);
+        if (!ready) {
+            WdfRequestComplete(request, STATUS_DEVICE_NOT_READY);
             return;
         }
-
-        // Outside m_lock: the framework never runs the cancel routine from the Ex call;
-        // an already-cancelled request comes back as STATUS_CANCELLED for us to complete.
-        NTSTATUS mk = WdfRequestMarkCancelableEx(request, EvtModeRequestCancel);
-        WDFREQUEST finish = nullptr;
-        PULSAR_MODE_OUT out{};
-        {
-            std::lock_guard<std::mutex> g(m_lock);
-            if (!NT_SUCCESS(mk)) {
-                if (m_pendingModeRequest == request) {
-                    m_pendingModeRequest = nullptr;
-                    m_pendingModeDeferred = false;
-                }
-            } else if (m_pendingModeRequest == request) {
-                // (not equal: the cancel routine already ran and completed it)
-                m_pendingModeArmed = true;
-                if (m_pendingModeDeferred) {
-                    // completed (shutdown / commit) while we were marking it
-                    finish = TakePendingModeLocked(m_pendingModeDeferredStatus, &out);
-                }
-            }
-        }
-        if (!NT_SUCCESS(mk)) {
-            WdfRequestComplete(request, mk);
-            return;
-        }
-        if (finish) {
-            FinishTaken(finish, out);
-            return;
-        }
-
         NTSTATUS st;
         {
             std::lock_guard<std::mutex> control(m_control);
             st = ApplyMode(m); // may run OnCommitModes synchronously (takes m_lock only)
         }
+        PULSAR_MODE_OUT out;
+        InitOut(out);
+        out.RequestId = in->RequestId;
         {
             std::lock_guard<std::mutex> g(m_lock);
-            uint32_t status = PULSAR_MODE_OK;
+            const bool mine = m_pendingModeId == in->RequestId;
+            uint32_t status = PULSAR_MODE_ACCEPTED;
             if (!NT_SUCCESS(st)) {
                 m_lastError = st;
-                finish = TakePendingModeLocked(PULSAR_MODE_REJECTED, &out);
-            } else if (m_pendingModeRequest == request && PendingModeCommittedLocked(&status)) {
-                // The path already equals the target: the OS may not commit again.
-                m_mode = m_pendingMode;
-                m_mode.hdr = m_hdrActive;
-                finish = TakePendingModeLocked(status, &out);
+                status = PULSAR_MODE_REJECTED;
+                if (mine) FinishAcceptedModeLocked(status);
+            } else if (mine && m_modeAccepted && PendingModeCommittedLocked(&status)) {
+                FinishAcceptedModeLocked(status); // the path already equals the target
+            } else if (m_appliedModeId == in->RequestId) {
+                status = m_hdrActive || !m.hdr ? PULSAR_MODE_OK : PULSAR_MODE_OK_SDR_FALLBACK; // committed during ApplyMode
             }
+            out.Status = status;
+            const bool done = status == PULSAR_MODE_OK || status == PULSAR_MODE_OK_SDR_FALLBACK;
+            const ModeState& r = done ? m_mode : m;
+            const bool outHdr = done ? m_hdrActive : m.hdr;
+            out.Width = r.width;
+            out.Height = r.height;
+            out.RefreshHz = r.hz;
+            out.Hdr = outHdr ? 1 : 0;
+            out.RenderWidth = r.renderWidth;
+            out.RenderHeight = r.renderHeight;
+            out.DxgiFormat = outHdr ? DXGI_FORMAT_R16G16B16A16_FLOAT : DXGI_FORMAT_B8G8R8A8_UNORM;
+            out.ScalePercent = r.scalePercent;
         }
-        if (finish) {
-            FinishTaken(finish, out);
-        }
-        // else completed from OnCommitModes once the OS committed the path, or cancelled
-        // by the service's 5 s timeout.
+        DrainEvents();
+        CompleteWith(request, out);
         return;
-    }
-    case IOCTL_PULSAR_GET_STATE: {
+    }    case IOCTL_PULSAR_GET_STATE: {
         if (!HeaderOk(hdr, inLen) || outLen < sizeof(PULSAR_STATE_OUT)) break;
         PULSAR_STATE_OUT o;
         InitOut(o);
@@ -355,6 +284,7 @@ void AdapterContext::DeviceIoControl(WDFREQUEST request, size_t outLen, size_t i
             o.DxgiFormat = m_pathActive ? (m_hdrActive ? DXGI_FORMAT_R16G16B16A16_FLOAT : DXGI_FORMAT_B8G8R8A8_UNORM) : 0;
             o.FrameNumber = m_frameNumber;
             o.LastError = static_cast<uint32_t>(m_lastError);
+            o.AppliedModeId = m_appliedModeId;
         }
         if (!configured) {
             WdfRequestComplete(request, STATUS_DEVICE_NOT_READY);
@@ -443,16 +373,11 @@ void AdapterContext::DeviceIoControl(WDFREQUEST request, size_t outLen, size_t i
         if (monitor) {
             IddCxMonitorDeparture(monitor);
         }
-        WDFREQUEST finish = nullptr;
-        PULSAR_MODE_OUT out{};
         {
             std::lock_guard<std::mutex> g(m_lock);
             m_monitorPresent = m_pathActive = m_hdrActive = m_firstFrame = false;
             m_seat = SeatConfig{};
-            finish = TakePendingModeLocked(PULSAR_MODE_NO_DISPLAY, &out);
-        }
-        if (finish) {
-            FinishTaken(finish, out);
+            FinishAcceptedModeLocked(PULSAR_MODE_NO_DISPLAY); // delivered with the event below
         }
         Event(PULSAR_EVENT_DEVICE_STOPPING, 0);
         if (m_eventQueue) {

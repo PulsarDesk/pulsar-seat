@@ -119,6 +119,10 @@ pub const REQUEST_MODE_IN_SIZE: usize = 32;
 pub const REQUEST_MODE_OUT_SIZE: usize = 48;
 /// Most modes one `SET_TARGET_MODES` carries.
 pub const MAX_TARGET_MODES: usize = 32;
+/// `REQUEST_MODE` status (2026-11-25): accepted, the OS commits the mode afterwards. The driver
+/// no longer holds the request until the commit: a pended `REQUEST_MODE` held the OS's commit
+/// back until the request went away (test VM: the commit came exactly when the client timed out).
+pub const MODE_ACCEPTED: u32 = 7;
 pub const TARGET_MODE_SIZE: usize = 16;
 pub const SET_TARGET_MODES_IN_SIZE: usize =
     COMMON_HEADER_SIZE + 8 + MAX_TARGET_MODES * TARGET_MODE_SIZE;
@@ -526,6 +530,10 @@ pub fn decode_request_mode(b: &[u8]) -> Result<ModeRequest, DisplayError> {
 pub struct ModeOut {
     pub request_id: u32,
     pub status: ModeStatus,
+    /// The driver answered [`MODE_ACCEPTED`]: the configuration was handed to the OS and the
+    /// commit follows; `status` is `Ok` then and the mode fields are the requested ones.
+    /// Watch `GET_STATE` (`applied_mode_id`) or `WAIT_EVENT` (`ModeApplied`).
+    pub accepted: bool,
     pub width: u32,
     pub height: u32,
     pub hz: u32,
@@ -540,7 +548,7 @@ impl ModeOut {
     pub fn encode(&self) -> Vec<u8> {
         let mut w = W::new(REQUEST_MODE_OUT_SIZE);
         w.u32(self.request_id);
-        w.u32(self.status.to_u32());
+        w.u32(if self.accepted { MODE_ACCEPTED } else { self.status.to_u32() });
         w.u32(self.width);
         w.u32(self.height);
         w.u32(self.hz);
@@ -555,7 +563,8 @@ impl ModeOut {
         let mut r = R::open(b, REQUEST_MODE_OUT_SIZE, "REQUEST_MODE out")?;
         let request_id = r.u32();
         let st = r.u32();
-        let status = ModeStatus::from_u32(st)
+        let accepted = st == MODE_ACCEPTED;
+        let status = (if accepted { Some(ModeStatus::Ok) } else { ModeStatus::from_u32(st) })
             .ok_or_else(|| DisplayError::Protocol(format!("REQUEST_MODE: status {st}")))?;
         let (width, height, hz, hdr) = (r.u32(), r.u32(), r.u32(), r.u32() != 0);
         let (render_width, render_height) = (r.u32(), r.u32());
@@ -565,6 +574,7 @@ impl ModeOut {
         Ok(ModeOut {
             request_id,
             status,
+            accepted,
             width,
             height,
             hz,
@@ -605,6 +615,9 @@ pub struct StateOut {
     pub frame_number: u64,
     /// Last NTSTATUS the driver saw (0 = none).
     pub last_error: u32,
+    /// Request id of the last `REQUEST_MODE` the OS committed (0 = none; 2026-11-25, was a
+    /// reserved zero).
+    pub applied_mode_id: u32,
 }
 
 impl StateOut {
@@ -634,7 +647,7 @@ impl StateOut {
         w.u32(self.render_width);
         w.u32(self.render_height);
         w.u32(self.dxgi_format);
-        w.u32(0);
+        w.u32(self.applied_mode_id);
         w.u64(self.frame_number);
         w.u32(self.last_error);
         w.u32(0);
@@ -651,7 +664,7 @@ impl StateOut {
             r.u32(),
             r.u32(),
         );
-        let _ = r.u32();
+        let applied_mode_id = r.u32();
         Ok(StateOut {
             flags,
             width,
@@ -662,6 +675,7 @@ impl StateOut {
             dxgi_format,
             frame_number: r.u64(),
             last_error: r.u32(),
+            applied_mode_id,
         })
     }
 }
@@ -901,6 +915,7 @@ mod tests {
         let out = ModeOut {
             request_id: 7,
             status: ModeStatus::OkSdrFallback,
+            accepted: false,
             width: 2560,
             height: 1440,
             hz: 144,
@@ -911,6 +926,14 @@ mod tests {
             scale_percent: 125,
         };
         assert_eq!(ModeOut::decode(&out.encode()).unwrap(), out);
+        let acc = ModeOut {
+            status: ModeStatus::Ok,
+            accepted: true,
+            ..out
+        };
+        let b = acc.encode();
+        assert_eq!(&b[12..16], &MODE_ACCEPTED.to_le_bytes());
+        assert_eq!(ModeOut::decode(&b).unwrap(), acc);
 
         let st = StateOut {
             flags: STATE_ADAPTER_READY | STATE_MONITOR_PRESENT | STATE_PATH_ACTIVE,
@@ -922,7 +945,9 @@ mod tests {
             dxgi_format: 87,
             frame_number: 99,
             last_error: 0xC000_0001,
+            applied_mode_id: 7,
         };
+        assert_eq!(&st.encode()[36..40], &7u32.to_le_bytes()); // Reserved0 slot
         let s2 = StateOut::decode(&st.encode()).unwrap();
         assert_eq!(s2, st);
         assert_eq!(s2.phase(), Some(DisplayPhase::PathCommitted));
@@ -956,6 +981,7 @@ mod tests {
         let mut out = ModeOut {
             request_id: 0,
             status: ModeStatus::Ok,
+            accepted: false,
             width: 0,
             height: 0,
             hz: 0,

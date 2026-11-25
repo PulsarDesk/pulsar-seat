@@ -23,6 +23,10 @@ use crate::remote::seat::{
 };
 use crate::remote::{Clock, Sleeper};
 
+/// How long a `MODE_ACCEPTED` request may take until `GET_STATE` shows the commit (the same 5 s
+/// the IOCTL itself may take).
+const MODE_COMMIT_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// Flip to `true` only in the release that ships a signed driver package.
 pub const OWN_DRIVER_SIGNED: bool = false;
 
@@ -483,6 +487,36 @@ impl<D: DeviceIo> DisplayBackend for PulsarIdd<D> {
                 out.request_id, req.request_id
             )));
         }
+        let out = if out.accepted {
+            // The driver handed the configuration to the OS and answered at once (a request
+            // held until the commit held the commit back); the commit shows in GET_STATE.
+            let committed = poll_until(&*self.clock, &*self.sleeper, MODE_COMMIT_TIMEOUT, || {
+                let st = self.get_state_raw(&s.handle)?;
+                Ok((st.applied_mode_id == req.request_id).then_some(st))
+            })?;
+            let Some(st) = committed else {
+                return Ok(ModeResult::empty(req.request_id, ModeStatus::Timeout));
+            };
+            let hdr = st.has(ioctl::STATE_HDR_ACTIVE);
+            ioctl::ModeOut {
+                status: if resolved_req.hdr && !hdr {
+                    ModeStatus::OkSdrFallback
+                } else {
+                    ModeStatus::Ok
+                },
+                accepted: false,
+                width: st.width,
+                height: st.height,
+                hz: st.hz,
+                hdr,
+                render_width: st.render_width,
+                render_height: st.render_height,
+                format: FrameFormat::for_hdr(hdr),
+                ..out
+            }
+        } else {
+            out
+        };
         let mut res = out.to_result(pinned_luid(&s.cfg.adapter));
         if res.status == ModeStatus::Ok {
             if r.clamped {
@@ -574,6 +608,26 @@ mod tests {
         assert_eq!(i.driver_version.as_deref(), Some("0.1.0.0"));
         assert_eq!(i.hdr, Ok(()));
         assert_eq!(io.open_handles(), 0);
+    }
+
+    #[test]
+    fn accepted_mode_waits_for_the_commit() {
+        let (b, io, _) = rig();
+        io.set_accept_modes(true);
+        let h = b.attach(&seat(AdapterChoice::Default { warning: None })).unwrap();
+        io.advance_ready_after(1);
+        b.wait_ready(&h, Duration::from_secs(5)).unwrap();
+        let req = ModeRequest {
+            request_id: 9,
+            width: 1920,
+            height: 1080,
+            hz: 120,
+            hdr: false,
+        };
+        let m = b.request_mode(&h, &req).unwrap();
+        assert_eq!(m.status, ModeStatus::Ok);
+        assert_eq!((m.width, m.height, m.hz), (1920, 1080, 120));
+        assert_eq!(b.state(&h).unwrap().mode.unwrap().hz, 120);
     }
 
     #[test]
