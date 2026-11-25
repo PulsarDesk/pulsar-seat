@@ -24,17 +24,17 @@ pub const USAGE: Text = Text::new(
 
 pub const BAD_ARG: Text = Text::new(
     "Unknown or invalid argument: {0}\n\nRun pulsar-seat-setup /? for help.",
-    "Bilinmeyen veya geçersiz bağımsız değişken: {0}\n\nYardım için pulsar-seat-setup /? komutunu çalıştırın.",
+    "Bilinmeyen veya geçersiz bağımsız değişken: {0}\n\nYardım için pulsar-seat-setup /? komutunu çalıştır.",
 );
 
 pub const WRONG_ARCH: Text = Text::new(
     "This setup program contains the {0} package, but this PC is {1}. Download PulsarSeat_{2}_{1}_setup.exe from the release page.",
-    "Bu kurulum programı {0} paketini içeriyor, ancak bu bilgisayar {1}. Sürüm sayfasından PulsarSeat_{2}_{1}_setup.exe dosyasını indirin.",
+    "Bu kurulum programı {0} paketini içeriyor, ancak bu bilgisayar {1}. Sürüm sayfasından PulsarSeat_{2}_{1}_setup.exe dosyasını indir.",
 );
 
 pub const NO_PACKAGE: Text = Text::new(
     "No installer package found. Put {0} next to this setup program, or download the setup program for this PC ({1}).",
-    "Kurulum paketi bulunamadı. {0} dosyasını bu kurulum programının yanına koyun veya bu bilgisayar için olan kurulum programını ({1}) indirin.",
+    "Kurulum paketi bulunamadı. {0} dosyasını bu kurulum programının yanına koy veya bu bilgisayar için olan kurulum programını ({1}) indir.",
 );
 
 pub const UNKNOWN_ARCH: Text = Text::new(
@@ -44,7 +44,7 @@ pub const UNKNOWN_ARCH: Text = Text::new(
 
 pub const HASH_MISMATCH: Text = Text::new(
     "The installer package {0} is damaged or was changed (SHA-256 does not match). Download it again.",
-    "{0} kurulum paketi bozuk veya değiştirilmiş (SHA-256 eşleşmiyor). Yeniden indirin.",
+    "{0} kurulum paketi bozuk veya değiştirilmiş (SHA-256 eşleşmiyor). Yeniden indir.",
 );
 
 pub const WRONG_SIGNER: Text = Text::new(

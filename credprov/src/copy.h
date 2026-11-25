@@ -32,17 +32,17 @@ inline constexpr Text kSubmit{L"Sign in", L"Gönder"};
 inline constexpr Text kSwitchSeat{L"Switch seat", L"Koltuk değiştir"};
 // Followed by the seat number.
 inline constexpr Text kSeat{L"Seat ", L"Koltuk "};
-inline constexpr Text kSwitchHint{L"Give the screen to another seat", L"Ekranı başka bir koltuğa verin"};
+inline constexpr Text kSwitchHint{L"Give the screen to another seat", L"Ekranı başka bir koltuğa ver"};
 // "Seat N starting…": prefix + number + suffix.
 inline constexpr Text kStartingPrefix{L"Seat ", L"Koltuk "};
 inline constexpr Text kStartingSuffix{L" is starting…", L" açılıyor…"};
 inline constexpr Text kSwitchRefused{L"Could not switch: the Pulsar Seat service did not accept the request",
                                      L"Geçilemedi: Pulsar Seat hizmeti isteği kabul etmedi"};
-inline constexpr Text kEnterPassword{L"Enter the password.", L"Parolayı girin."};
+inline constexpr Text kEnterPassword{L"Enter the password.", L"Parolayı gir."};
 inline constexpr Text kSavedPasswordUnavailable{L"The saved password could not be read. Enter the password.",
-                                                L"Kayıtlı parola alınamadı. Parolayı girin."};
+                                                L"Kayıtlı parola alınamadı. Parolayı gir."};
 inline constexpr Text kSavedPasswordRejected{L"The saved password was not accepted. Enter the password.",
-                                             L"Kayıtlı parola kabul edilmedi. Parolayı girin."};
+                                             L"Kayıtlı parola kabul edilmedi. Parolayı gir."};
 // English switch link: prefix + number (the Turkish one adds the dative suffix).
 inline constexpr Text kSwitchToPrefix{L"Switch to seat ", L"Koltuk "};
 

@@ -177,6 +177,9 @@ pub struct Service {
     /// Serialises `sync_seat1_kiosk` (enable thread, tick, boot, shutdown): one owner of
     /// seat 1's kiosk shell at a time (VM 2026-11-15: disable + enable started two).
     pub(crate) seat1_kiosk_op: Mutex<()>,
+    /// Windows `EditionID` from the session backend's probe, read on the first `get_status`
+    /// (it does not change while the service runs). `None`: unknown.
+    pub(crate) edition: std::sync::OnceLock<Option<String>>,
 }
 
 /// One piece of wizard work queued by an input event.
@@ -268,6 +271,7 @@ impl Service {
             wizard_jobs: Mutex::new(WizardQueue::default()),
             wizard_op: Mutex::new(()),
             seat1_kiosk_op: Mutex::new(()),
+            edition: std::sync::OnceLock::new(),
             backends: Mutex::new(backends),
             stopping: AtomicBool::new(false),
             host_grace_ms: std::sync::atomic::AtomicU64::new(crate::seats::HOST_EXIT_GRACE_MS),

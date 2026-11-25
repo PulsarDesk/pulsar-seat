@@ -62,7 +62,7 @@ pub const KNOWN_APPS: &[KnownApp] = &[
         hypothesis: true,
         advice: Text::new(
             "When opened on two seats with the same Windows account, the browser profile may be locked. Use a separate account for each seat.",
-            "Aynı Windows hesabıyla iki koltukta açıldığında tarayıcı profili kilitli olabilir. Her koltuk için ayrı bir hesap kullanın.",
+            "Aynı Windows hesabıyla iki koltukta açıldığında tarayıcı profili kilitli olabilir. Her koltuk için ayrı bir hesap kullan.",
         ),
     },
     KnownApp {

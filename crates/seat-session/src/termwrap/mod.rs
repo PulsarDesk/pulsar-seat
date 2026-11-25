@@ -421,7 +421,7 @@ mod tests {
             "AllowMultipleTSSessions",
             "ServiceDll",
             "kendisi yönlendirir",
-            "onaylayın.",
+            "onayla.",
         ] {
             assert!(WARNING_TR.contains(needle), "{needle}");
         }

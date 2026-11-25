@@ -816,6 +816,12 @@ pub struct ServiceStatus {
     /// older services).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_console: Option<HostConsoleReport>,
+    /// Windows `EditionID` of this PC (`Professional`, `Core`, `ServerStandard`, ...), for the
+    /// manager's platform chip and its Windows Home notes. Read once per service start.
+    /// Added 2026-11-25 (redesign v2 Q-P4-4, additive); `None` when unknown and from older
+    /// services.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub windows_edition: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

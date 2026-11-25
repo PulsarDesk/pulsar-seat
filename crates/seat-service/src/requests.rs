@@ -566,6 +566,7 @@ impl Service {
     }
 
     pub fn status(&self) -> ServiceStatus {
+        let windows_edition = self.windows_edition();
         let b = self.backends();
         let st = self.lock();
         let mut notes = b.fallback_notes.clone();
@@ -582,7 +583,19 @@ impl Service {
             wizard_running: st.wizard.is_some(),
             last_event_seq: self.events.last_seq(),
             host_console: st.host_console.clone(),
+            windows_edition,
         }
+    }
+
+    /// `EditionID` from the session backend's probe, cached for the service's life. An empty
+    /// or failed probe (no backend built) gives `None`.
+    pub(crate) fn windows_edition(&self) -> Option<String> {
+        self.edition
+            .get_or_init(|| {
+                let session = self.backends().session.clone();
+                session.probe().ok().map(|p| p.edition).filter(|e| !e.trim().is_empty())
+            })
+            .clone()
     }
 
     /// Whether a password is stored, from the cache (the secret store is asked at most

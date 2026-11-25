@@ -1680,8 +1680,9 @@ monitor's same-container hub keeps a seat the monitor is not on.
   The document itself holds no password, pairing key, token, OTP or PIN (secret store /
   LSA). `validate_config`, `apply_config`, `reset_config`, `import_reference`,
   `set_seat_password` and every other write stay `Admin`.
-- Requests: connection (`hello`, `subscribe{topics}`, `poll_events`), status (`get_status`,
-  `get_backends`, `preflight`), config (`get_config`, `validate_config`, `apply_config{config,
+- Requests: connection (`hello`, `subscribe{topics}`, `poll_events`), status (`get_status`
+  (since 2026-11-25 with `windows_edition`, the `EditionID` read once per service start, for
+  the manager's platform chip; additive), `get_backends`, `preflight`), config (`get_config`, `validate_config`, `apply_config{config,
   base_revision, force}`, `reset_config`, `import_reference`, `set_seat_password` write-only,
   `list_local_users`, `list_cpu_sets`), devices (`list_devices`, `compare_saved`,
   `identify_device`, `move_assignment`), seats (`set_enabled`, `start_seats{seats?}`

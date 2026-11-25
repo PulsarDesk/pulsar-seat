@@ -52,7 +52,7 @@ pub const CONSOLE_FULL_NAME: Text = Text::new("Pulsar Seat host console", "Pulsa
 /// change: existing accounts are recognised by it.
 pub const CONSOLE_COMMENT: Text = Text::new(
     "Automatic console account of the Pulsar Seat host console preset. Do not delete; it is removed when the preset is turned off or at uninstall.",
-    "Pulsar Seat ana konsol ön ayarının otomatik konsol hesabı. Silmeyin; ön ayar kapatıldığında veya kaldırma sırasında silinir.",
+    "Pulsar Seat ana konsol ön ayarının otomatik konsol hesabı. Silme; ön ayar kapatıldığında veya kaldırma sırasında silinir.",
 );
 /// LSA private data with the account's password (Pulsar's copy; `L$` = local only).
 pub const CONSOLE_PASSWORD_SECRET: &str = "L$PulsarSeat.ConsoleAccount";

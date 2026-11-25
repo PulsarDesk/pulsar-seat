@@ -65,7 +65,7 @@ mod copy {
     );
     pub const NOT_STOPPED: Text = Text::new(
         "Warning: the service could not be stopped; the {0} account and desktop permissions were not removed. Stop the service and run the uninstall again.",
-        "Uyarı: hizmet durdurulamadı; {0} hesabı ve masaüstü izinleri kaldırılmadı. Hizmeti durdurup kaldırmayı yeniden çalıştırın.",
+        "Uyarı: hizmet durdurulamadı; {0} hesabı ve masaüstü izinleri kaldırılmadı. Hizmeti durdurup kaldırmayı yeniden çalıştır.",
     );
     pub const STATE_UNKNOWN: Text = Text::new(
         "Warning: the service state could not be read ({0}); the {1} account and desktop permissions were not removed.",
@@ -76,7 +76,7 @@ mod copy {
     pub const LEGACY_DIR: Text = Text::new("Warning: the old data folder ({0}) could not be deleted: {1}", "Uyarı: eski veri klasörü ({0}) silinemedi: {1}");
     pub const HOST_CONSOLE: Text = Text::new(
         "Warning: the host console auto-logon could not be fully undone ({0}); check AutoAdminLogon under HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon.",
-        "Uyarı: ana konsol otomatik oturum açması tam geri alınamadı ({0}); HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon altındaki AutoAdminLogon değerini denetleyin.",
+        "Uyarı: ana konsol otomatik oturum açması tam geri alınamadı ({0}); HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon altındaki AutoAdminLogon değerini denetle.",
     );
 
     #[cfg(test)]

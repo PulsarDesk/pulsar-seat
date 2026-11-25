@@ -150,6 +150,9 @@ export interface ServiceStatus {
   last_event_seq: number;
   /** Host console preset (OSMS parity G6, 2026-11-18); absent = off (and from older services). */
   host_console?: HostConsoleReport | null;
+  /** Windows `EditionID` (`Professional`, `Core`, `ServerStandard`, ...), read once per service
+   *  start (redesign v2 Q-P4-4, 2026-11-25); absent from older services. */
+  windows_edition?: string | null;
 }
 
 /** State of the host console preset's auto-logon (`settings.backends.host_autologon`). */

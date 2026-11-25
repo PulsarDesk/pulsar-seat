@@ -103,7 +103,7 @@ pub mod copy {
     pub const SEAT: Text = Text::new("Seat", "Koltuk");
     pub const NO_APPS: Text = Text::new(
         "No app is set up for this seat. Add them in the Pulsar Seat manager.",
-        "Bu koltuk için uygulama tanımlanmamış. Pulsar Seat yöneticisinden ekleyin.",
+        "Bu koltuk için uygulama tanımlanmamış. Pulsar Seat yöneticisinden ekle.",
     );
     /// `{0}` = minutes.
     pub const IDLE: Text = Text::new("Without activity the session closes in {0} min", "İşlem yapılmazsa oturum {0} dk sonra kapanır");
@@ -124,7 +124,7 @@ pub mod copy {
     /// The command is an app execution alias (bug G): refused, the operator sets the app id.
     pub const ALIAS_REFUSED: Text = Text::new(
         "This program is a shortcut to a Store app; set the app's id in the Pulsar Seat manager",
-        "Bu program bir Store uygulamasının kısayolu; uygulama kimliğini Pulsar Seat yöneticisinde girin",
+        "Bu program bir Store uygulamasının kısayolu; uygulama kimliğini Pulsar Seat yöneticisinde gir",
     );
     /// The previous shell ended while this app started (bug G crash guard).
     pub const CRASH_SKIPPED: Text = Text::new(

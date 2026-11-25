@@ -188,7 +188,7 @@ pub mod copy {
     pub const READ_FAILED: Text = Text::new("read error: {0}", "okuma hatası: {0}");
     pub const CLOSED: Text = Text::new("connection closed", "bağlantı kapandı");
     pub const NO_ANSWER: Text = Text::new("no answer", "yanıt yok");
-    pub const SERVICE_DISPATCH_FAILED: Text = Text::new("The service control dispatcher could not start: {0} (use --console to run in the foreground)", "Hizmet denetimi başlatılamadı: {0} (ön planda çalıştırmak için --console kullanın)");
+    pub const SERVICE_DISPATCH_FAILED: Text = Text::new("The service control dispatcher could not start: {0} (use --console to run in the foreground)", "Hizmet denetimi başlatılamadı: {0} (ön planda çalıştırmak için --console kullan)");
     pub const ENABLED: Text = Text::new("Pulsar Seat turned on.", "Pulsar Seat etkinleştirildi.");
     pub const DISABLED: Text = Text::new("Pulsar Seat turned off.", "Pulsar Seat devre dışı bırakıldı.");
     pub const RESET: Text = Text::new("Pulsar Seat reset to the defaults.", "Pulsar Seat varsayılanlara döndürüldü.");

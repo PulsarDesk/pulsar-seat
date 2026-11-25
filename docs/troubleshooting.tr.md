@@ -32,9 +32,9 @@ Bilinen sınırlar (görüntü):
   oturum açınca yazılır, Pulsar Seat kapatılınca geri alınır. Kullanıcı aynı programı
   Windows ayarlarında değiştirirse onun seçimi korunur.
 
-## 1. Windows açılıyor: önce Pulsar Seat'i kapatın
+## 1. Windows açılıyor: önce Pulsar Seat'i kapat
 
-1. Yönetici uygulamasında **Pulsar Seat'i kapatın** (ana anahtar). Bütün aygıtlar 1. koltuğa
+1. Yönetici uygulamasında **Pulsar Seat'i kapat** (ana anahtar). Bütün aygıtlar 1. koltuğa
    döner, ek koltuklar kapanır, isteğe bağlı sistem ayarları geri alınır.
 2. Olmazsa yönetici olarak açılmış bir komut isteminde:
 
@@ -43,7 +43,7 @@ Bilinen sınırlar (görüntü):
    sc stop PulsarSeat
    ```
 
-## 2. Windows açılıyor: sürücüleri kaldırın (pnputil)
+## 2. Windows açılıyor: sürücüleri kaldır (pnputil)
 
 Yönetici komut isteminde:
 
@@ -53,14 +53,14 @@ pnputil /enum-drivers
 
 Listede **Özgün Ad** (Original Name) `seat-input-filter.inf`, `seat-storage-filter.inf` ya da
 `seat-idd.inf` olan satırların **Yayımlanan Ad** (Published Name) değerini (`oem<N>.inf`) not
-edin ve her biri için:
+et ve her biri için:
 
 ```bat
 pnputil /delete-driver oem<N>.inf /uninstall
 ```
 
 `/uninstall` süzgeç kaydını yalnızca Pulsar Seat'in eklediği aygıtlardan siler; başka
-yazılımların süzgeçlerine dokunmaz. Ardından bilgisayarı yeniden başlatın.
+yazılımların süzgeçlerine dokunmaz. Ardından bilgisayarı yeniden başlat.
 
 ## 3. Klavye ya da fare çalışmıyor ama Windows açılıyor
 
@@ -71,7 +71,7 @@ yönlendirmez, her tuş ve fare hareketi normal yoluna gider.
 reg add HKLM\SYSTEM\CurrentControlSet\Services\PulsarSeatInput\Parameters /v PassThrough /t REG_DWORD /d 1 /f
 ```
 
-Yeniden başlatın. Ekran klavyesi (Erişim Kolaylığı > Ekran Klavyesi) ya da uzaktan masaüstü
+Yeniden başlat. Ekran klavyesi (Erişim Kolaylığı > Ekran Klavyesi) ya da uzaktan masaüstü
 bu komutu yazmak için kullanılabilir. Güvenli Mod'da süzgeç zaten her şeyi geçirir.
 
 ## 3a. Bir USB klavye ya da fare, ek bir koltuk kullandıktan sonra kayboldu
@@ -84,32 +84,32 @@ başlayınca ve kaldırmada geri verir. Hâlâ yoksa (bu yöntem henüz gerçek 
 denenmedi):
 
 1. Yöneticide **Ayarlar > Gelişmiş > USB klavye ve fareleri Windows’a geri ver**.
-2. Ya da Pulsar Seat hizmetini yeniden başlatın (yönetici komut isteminde `sc stop PulsarSeat`,
+2. Ya da Pulsar Seat hizmetini yeniden başlat (yönetici komut isteminde `sc stop PulsarSeat`,
    sonra `sc start PulsarSeat`): hizmet açılırken her aygıtı geri verir.
-3. Elle: Aygıt Yöneticisi'nde Evrensel Seri Veri Yolu aygıtları altında aygıta sağ tıklayın >
-   **Cihazı kaldır**, sonra aygıtı çıkarıp yeniden takın. Windows kendi klavye / fare
+3. Elle: Aygıt Yöneticisi'nde Evrensel Seri Veri Yolu aygıtları altında aygıta sağ tıkla >
+   **Cihazı kaldır**, sonra aygıtı çıkarıp yeniden tak. Windows kendi klavye / fare
    sürücüsünü yeniden kurar. Komut satırında `pnputil /enum-devices /class USBDevice` aygıtın
    örnek kimliğini gösterir, `pnputil /remove-device "<örnek kimliği>"` onu kaldırır.
 
-Bunun için başka bir klavye, ekran klavyesi ya da uzak masaüstü kullanın. Pulsar Seat
+Bunun için başka bir klavye, ekran klavyesi ya da uzak masaüstü kullan. Pulsar Seat
 1. koltuğun son klavyesini ya da faresini hiçbir zaman almaz.
 
 ## 4. Windows açılmıyor: Windows Kurtarma Ortamı (WinRE)
 
 Açılış iki kez yarıda kalırsa Windows kendiliğinden kurtarma ortamını açar. Ya da kurulum
-USB'sinden başlatıp **Bilgisayarınızı onarın** seçin. Sonra:
+USB'sinden başlatıp **Bilgisayarınızı onarın** seç. Sonra:
 **Sorun gider > Gelişmiş seçenekler > Komut İstemi**.
 
-Kurtarma ortamında Windows bölümünün harfi çoğu zaman `C:` değildir. Önce bulun:
+Kurtarma ortamında Windows bölümünün harfi çoğu zaman `C:` değildir. Önce bul:
 
 ```bat
 dir C:\Windows
 dir D:\Windows
 ```
 
-Aşağıda Windows bölümü `D:` diye yazılmıştır; kendi harfinizle değiştirin.
+Aşağıda Windows bölümü `D:` diye yazılmıştır; kendi harfinle değiştir.
 
-### 4a. Önerilen yol: süzgeci güvenli geçişe alın
+### 4a. Önerilen yol: süzgeci güvenli geçişe al
 
 ```bat
 reg load HKLM\OFFSYS D:\Windows\System32\config\SYSTEM
@@ -124,51 +124,51 @@ reg add HKLM\OFFSYS\ControlSet001\Services\PulsarSeatStorageGate /v Start /t REG
 reg unload HKLM\OFFSYS
 ```
 
-Komut istemini kapatıp **Devam et** ile Windows'u başlatın. Sonra 2. adımdaki gibi sürücüleri
-kaldırın.
+Komut istemini kapatıp **Devam et** ile Windows'u başlat. Sonra 2. adımdaki gibi sürücüleri
+kaldır.
 
-**Uyarı:** `PulsarSeatInput` için `Start=4` (devre dışı) **yazmayın**. Bu süzgeç klavye ve
+**Uyarı:** `PulsarSeatInput` için `Start=4` (devre dışı) **yazma**. Bu süzgeç klavye ve
 fare aygıtlarının kendi `UpperFilters` listesindedir; yüklenemeyen bir süzgeç o aygıtları
 tamamen durdurur. Klavye süzgecini çevrim dışı kapatmanın güvenli yolu `PassThrough=1` ya da
 aşağıdaki paket kaldırmadır. Depolama kapısı (`PulsarSeatStorageGate`) bir minifilter'dır,
 onun için `Start=4` güvenlidir.
 
-### 4b. Paketleri çevrim dışı kaldırın (dism)
+### 4b. Paketleri çevrim dışı kaldır (dism)
 
 ```bat
 dism /image:D:\ /get-drivers /format:table
 ```
 
 Listede `seat-input-filter.inf`, `seat-storage-filter.inf` ya da `seat-idd.inf` olan
-satırların yayımlanan adını (`oem<N>.inf`) bulun ve her biri için:
+satırların yayımlanan adını (`oem<N>.inf`) bul ve her biri için:
 
 ```bat
 dism /image:D:\ /remove-driver /driver:oem<N>.inf
 ```
 
 Çevrim dışı kaldırmada Windows aygıtların süzgeç listesini her zaman temizleyemez. Bu yüzden
-`dism` ile kaldırmadan önce 4a'daki `PassThrough=1` adımını da yapın. Windows açılınca 2.
+`dism` ile kaldırmadan önce 4a'daki `PassThrough=1` adımını da yap. Windows açılınca 2.
 adımdaki `pnputil /delete-driver … /uninstall` komutu kalanları temizler.
 
 ### 4c. Son çare: elle süzgeç kaydını silmek
 
 Yalnızca 4a ve 4b işe yaramazsa. Çevrim dışı kayıt defterinde (`reg load`, yukarıdaki gibi)
 `HKLM\OFFSYS\ControlSet001\Enum\` altında klavye ve fare aygıtlarının `UpperFilters`
-değerlerine bakın. Değerden **yalnızca** `PulsarSeatInput` satırını silin; `kbdclass`,
-`mouclass` ve başka satırlara dokunmayın. `regedit` kurtarma ortamında da çalışır: **Dosya >
-Kovan Yükle** ile `D:\Windows\System32\config\SYSTEM` açılabilir. İşiniz bitince kovanı
-**Kovanı Kaldır** ile kapatın.
+değerlerine bak. Değerden **yalnızca** `PulsarSeatInput` satırını sil; `kbdclass`,
+`mouclass` ve başka satırlara dokunma. `regedit` kurtarma ortamında da çalışır: **Dosya >
+Kovan Yükle** ile `D:\Windows\System32\config\SYSTEM` açılabilir. İşin bitince kovanı
+**Kovanı Kaldır** ile kapat.
 
 ## 5. Ek koltuklar başlamıyor
 
-- Yönetici uygulamasında bir **Tanı raporu** oluşturun. Rapor
+- Yönetici uygulamasında bir **Tanı raporu** oluştur. Rapor
   `%ProgramData%\Pulsar Seat\diag\` klasörüne yazılır; parola ve kullanıcı adları içermez.
 - Hizmet günlüğü: `%ProgramData%\Pulsar Seat\logs\service.log`.
 - Windows güncellemesinden sonra deneysel istemci oturum modülü kendiliğinden kapanabilir;
   bu durumda koltuklar hızlı kullanıcı değiştirmeye döner.
 - Hızlı kullanıcı değiştirme yönteminde koltuklar bilgisayar açılırken kendiliğinden
   başlamaz (her başlatma konsolu o koltuğa geçirir). Koltuğu yönetici uygulamasından
-  başlatın.
+  başlat.
 - Koltuk sunucusu (`pulsar-seat-host.exe`) güvenlik için her koltukta o koltuğa ait ayrı bir
   yerel hesapla (**`PulsarSeatHost02`**, **`PulsarSeatHost03`** …) ve düşük bütünlük düzeyinde
   çalışır; böylece bir koltuğun sunucusu başka bir koltuğunkine erişemez. Bu hesaplar
@@ -180,28 +180,28 @@ Kovan Yükle** ile `D:\Windows\System32\config\SYSTEM` açılabilir. İşiniz bi
   gibi bir klasör oluşur). Hesabı hizmet kendisi oluşturur ve her
   başlangıçta parolasını rastgele yeniler (parola yalnızca Windows'un korumalı LSA
   deposunda durur, kimse yazmaz). Bu hesapla Windows'ta oturum açılamaz, ağdan
-  bağlanılamaz; oturum açma ekranında da görünmez. Silmeyin: silinirse hizmet bir sonraki
+  bağlanılamaz; oturum açma ekranında da görünmez. Silme: silinirse hizmet bir sonraki
   başlangıçta yeniden oluşturur. Hesap `Users` dışında herhangi bir yerel gruba
   (`Administrators`, `Backup Operators`, `Remote Desktop Users` gibi; doğrudan ya da bir etki
   alanı grubu üzerinden) eklenirse ya da grupları okunamazsa hizmet onu kullanmaz. Bu
-  durumda hesabı o gruplardan çıkarın ve hizmeti yeniden başlatın.
+  durumda hesabı o gruplardan çıkar ve hizmeti yeniden başlat.
 - **Pano paylaşımı:** bu hesapla çalışan koltuk sunucusu panoya yalnızca koltuğun
   ayarlarında pano paylaşımı açıksa erişir. Ayarı değiştirdikten sonra koltuğu yeniden
-  başlatın; değişiklik koltuk sunucusu yeniden başlayınca etkili olur.
+  başlat; değişiklik koltuk sunucusu yeniden başlayınca etkili olur.
 - Bir koltuğun kendi hesabı kurulamazsa ya da koltuk sunucusu bu hesapla masaüstüne
   veya hizmete ulaşamazsa, o koltuk hizmetin o çalışması boyunca ortak `PulsarSeatHost`
   hesabına döner. Ortak hesap da kurulamazsa ya da ulaşamazsa hizmet bir önceki ayara
   (SYSTEM, düşük bütünlük düzeyi) döner. Her ikisi de `service.log` dosyasına yazılır.
 - `PulsarSeatHosts` adında Pulsar'ın oluşturmadığı bir grup ya da kullanıcı varsa koltuk
   başına hesaplar kapalı kalır ve bütün koltuklar ortak hesabı kullanır; o adı
-  değiştirip hizmeti yeniden başlatın.
+  değiştirip hizmeti yeniden başlat.
 - Oturum açma ekranında açılan (hesabı olmayan) koltuklar parolasız koltuk bağlantı
   noktasından bağlanır. Bu bağlantı noktasını yalnızca koltuklara atanmış hesaplar ve
   Gelişmiş sekmesindeki **ek hesaplar** kullanabilir. Hiç hesap yoksa bu koltuklar
   başlayamaz; yönetici uygulaması koltukta bunu uyarı olarak gösterir. Bu koltuklarda
-  oturum açacak kişileri ek hesaplara yazın ya da koltuğa bir hesap verin.
+  oturum açacak kişileri ek hesaplara yaz ya da koltuğa bir hesap ver.
 - Bir bilgisayarda koltuk yine de hiç bağlanmıyorsa, yönetici komut isteminde aşağıdaki
-  değerlerden birini ayarlayıp hizmeti yeniden başlatın:
+  değerlerden birini ayarlayıp hizmeti yeniden başlat:
 
   ```
   reg add HKLM\SYSTEM\CurrentControlSet\Services\PulsarSeat\Parameters /v HostTokenCompat /t REG_DWORD /d 2 /f
@@ -212,9 +212,9 @@ Kovan Yükle** ile `D:\Windows\System32\config\SYSTEM` açılabilir. İşiniz bi
   - `2`: ayrı hesap kullanılmaz; koltuk sunucusu SYSTEM olarak, düşük bütünlük
     düzeyinde çalışır.
   - `1`: en eski ayar (SYSTEM, ayrıcalıksız, sistem bütünlük düzeyi). Yalnızca `2` de
-    yardımcı olmazsa kullanın.
+    yardımcı olmazsa kullan.
 
-  Geri almak için aynı değeri silin (`reg delete … /v HostTokenCompat /f`) ve sorunu
+  Geri almak için aynı değeri sil (`reg delete … /v HostTokenCompat /f`) ve sorunu
   bildirin.
 
 ## 5a. Çekirdek sınırı ve kaynak IP adresi neyi kapsar?
@@ -224,7 +224,7 @@ Kovan Yükle** ile `D:\Windows\System32\config\SYSTEM` açılabilir. İşiniz bi
   başlatıcısından açılan programlar (ve bunların açtığı programlar).
 - **Sınırlanmayanlar:** masaüstünden, Başlat menüsünden ya da Dosya Gezgini'nden açılan
   programlar; yönetici olarak (UAC onayıyla) çalıştırılan programlar.
-- Çekirdek ayarını değiştirdiğinizde çalışan koltuk yeni ayarı hemen alır. Kesin sınırı
+- Çekirdek ayarını değiştirdiğinde çalışan koltuk yeni ayarı hemen alır. Kesin sınırı
   kaldırmak ise ancak o koltukta oturum kapatılıp yeniden açıldığında etkili olur.
 - **Koltuğun kaynak IP adresi**, Pulsar Seat'in kaynak IP sürücüsü yüklüyse zorla
   uygulanır: koltuk oturumundaki programların IPv4 bağlantıları koltuğun adresinden çıkar
@@ -237,9 +237,9 @@ Kovan Yükle** ile `D:\Windows\System32\config\SYSTEM` açılabilir. İşiniz bi
   içindeki (127.x) bağlantılar, IPv6 bağlantıları ve oturumunu başka koltuklarla paylaşan
   kiosk koltukları.
 - Sürücü ağ bağlantılarını bozarsa: `HKLM\SYSTEM\CurrentControlSet\Services\PulsarSeatWfp\Parameters`
-  altında `PassThrough` değerini 1 yapıp bilgisayarı yeniden başlatın (Güvenli Mod'da sürücü
+  altında `PassThrough` değerini 1 yapıp bilgisayarı yeniden başlat (Güvenli Mod'da sürücü
   zaten hiçbir şey yapmaz). Kaldırmak için: `pnputil /enum-drivers` ile `seat-wfp.inf`
-  paketinin `oem<N>.inf` adını bulun, `sc stop PulsarSeatWfp` ve
+  paketinin `oem<N>.inf` adını bul, `sc stop PulsarSeatWfp` ve
   `pnputil /delete-driver oem<N>.inf /uninstall`.
 
 ## 5b. Parolasız koltuklar için ayrı bağlantı noktası (Windows Server)
@@ -259,8 +259,8 @@ bağlanılamamasını yalnızca bu güvenlik duvarı kuralı sağlar. Bu yüzden
 Duvarı bir profilde kapalıysa ya da bir grup ilkesi yerel kuralları yok sayıyorsa Pulsar Seat
 dinleyiciyi kaldırır. Uzak Masaüstü koltukları açıkken Uzak Masaüstü Hizmetleri yeniden
 başlatılamaz; kaldırılan dinleyici o zamana kadar çalışmaya devam eder. Yönetici
-uygulaması bunu gösterir: Uzak Masaüstü koltuklarını kapatın ya da bilgisayarı yeniden
-başlatın.
+uygulaması bunu gösterir: Uzak Masaüstü koltuklarını kapat ya da bilgisayarı yeniden
+başlat.
 
 Pulsar Seat kaldırıldıktan sonra anahtar ya da kural kaldıysa, yönetici komut isteminde:
 
@@ -270,28 +270,28 @@ netsh advfirewall firewall delete rule name="Pulsar Seat - loopback RDP (block r
 netsh advfirewall firewall delete rule name="Pulsar Seat - loopback RDP (block remote)"
 ```
 
-Bağlantı noktasını değiştirdiyseniz kural adındaki `33389` yerine o numarayı yazın. Kalan
+Bağlantı noktasını değiştirdiysen kural adındaki `33389` yerine o numarayı yaz. Kalan
 kuralları görmek için: `netsh advfirewall firewall show rule name=all | findstr /C:"Pulsar Seat"`.
-**Önce anahtarı silin, sonra bilgisayarı yeniden başlatın, kuralı en son silin**: kural
+**Önce anahtarı sil, sonra bilgisayarı yeniden başlat, kuralı en son sil**: kural
 silinip dinleyici hâlâ çalışıyorsa bağlantı noktası ağa açık kalır.
 
 Windows açılmıyorsa (kurtarma ortamı, `reg load HKLM\OFFSYS D:\Windows\System32\config\SYSTEM`):
 `HKLM\OFFSYS\ControlSet001\Control\Terminal Server\WinStations\PulsarSeat-Loopback`
-anahtarını silin, `reg unload HKLM\OFFSYS` ile kapatın. Güvenlik duvarı kuralı Windows
+anahtarını sil, `reg unload HKLM\OFFSYS` ile kapat. Güvenlik duvarı kuralı Windows
 açıldıktan sonra yukarıdaki `netsh` komutuyla silinir.
 
 ## 6. Pulsar Seat'i tamamen kaldırmak
 
-**Ayarlar > Uygulamalar** içinden kaldırın. Kaldırma; hizmeti, sürücü paketlerini, kayıtlı
+**Ayarlar > Uygulamalar** içinden kaldır. Kaldırma; hizmeti, sürücü paketlerini, kayıtlı
 koltuk parolalarını, koltuk sunucusunun `PulsarSeatHost` hesabını (oturum hakları ve
 parolasıyla birlikte) ve Pulsar Seat'in yaptığı sistem ayarlarını (kilit ekranı görseli, hızlı
 kullanıcı değiştirmeyi gizleme, sürücü güncellemelerini dışarıda bırakma, güç ayarları) geri
 alır. Aygıtlara, aygıt sınıflarına ve yazıcılara verilen erişim izinleri de eski hâline
-döndürülür; geri alınamayan bir şey kalırsa kaldırma bunu ekrana yazar. Kendi verilerinizin de silinmesini kaldırma sırasında ayrıca seçebilirsiniz.
+döndürülür; geri alınamayan bir şey kalırsa kaldırma bunu ekrana yazar. Kendi verilerinin de silinmesini kaldırma sırasında ayrıca seçebilirsin.
 
 Kaldırma, hesabı silmeden önce hizmeti durdurur ve koltuk sunucularına açık oturumların
 masaüstünde verilmiş izinleri geri alır. Hizmet durdurulamazsa hesap silinmez; hizmeti
-durdurup kaldırmayı yeniden çalıştırın. Geri alınamayan bir masaüstü izni, o oturum
+durdurup kaldırmayı yeniden çalıştır. Geri alınamayan bir masaüstü izni, o oturum
 kapanınca kendiliğinden kalkar.
 
 ## 7. Oturum açma ekranında kutucuklar yok ya da yanlış (kimlik sağlayıcı)
@@ -306,16 +306,16 @@ gizlemez ve kendisi de görünmez. Diğer oturum açma seçeneklerini (parola, P
 bir koltuk kendiliğinden oturum açarken, yalnızca o koltuğun oturumunda gizler. Kilit
 ekranında asla kendiliğinden oturum açmaz.
 
-**Kayıtlı parola kabul edilmezse** ("Kayıtlı parola kabul edilmedi. Parolayı girin."):
+**Kayıtlı parola kabul edilmezse** ("Kayıtlı parola kabul edilmedi. Parolayı gir."):
 Pulsar Seat parolayı bir daha denemez. Aynı ekranda PIN, Windows Hello ya da "Diğer
-kullanıcı" kutucukları gizli kalabilir. Koltuk hesabının parolasını yazın, "Koltuk
-değiştir" bağlantısını kullanın ya da Ctrl+Alt+Del'e basıp (veya ekranı kilitleyip)
-yeni bir oturum açma ekranı açın: yeni ekranda bütün kutucuklar yeniden görünür. Kayıtlı
-parolayı Pulsar Seat yöneticisinde yeniden girin.
+kullanıcı" kutucukları gizli kalabilir. Koltuk hesabının parolasını yaz, "Koltuk
+değiştir" bağlantısını kullan ya da Ctrl+Alt+Del'e basıp (veya ekranı kilitleyip)
+yeni bir oturum açma ekranı aç: yeni ekranda bütün kutucuklar yeniden görünür. Kayıtlı
+parolayı Pulsar Seat yöneticisinde yeniden gir.
 
 Yine de oturum açma ekranında hiç kutucuk yoksa ya da Pulsar Seat kutucuğu takılı kalırsa:
 
-### 7a. Windows açılıyor ve başka bir hesapla girebiliyorsunuz
+### 7a. Windows açılıyor ve başka bir hesapla girebiliyorsun
 
 Yönetici olarak açılmış bir komut isteminde:
 
@@ -323,7 +323,7 @@ Yönetici olarak açılmış bir komut isteminde:
 "C:\Program Files\Pulsar Seat\pulsar-seat-service.exe" disable
 ```
 
-Bileşen kalıcı olarak kapalı kalsın istiyorsanız (Pulsar Seat açık olsa bile):
+Bileşen kalıcı olarak kapalı kalsın istiyorsan (Pulsar Seat açık olsa bile):
 
 ```bat
 reg add "HKLM\SYSTEM\CurrentControlSet\Services\PulsarSeat\Parameters" /v CredProvDisabled /t REG_DWORD /d 1 /f
@@ -331,20 +331,20 @@ sc stop PulsarSeat
 sc start PulsarSeat
 ```
 
-Geri almak için aynı değeri silin
+Geri almak için aynı değeri sil
 (`reg delete "HKLM\SYSTEM\CurrentControlSet\Services\PulsarSeat\Parameters" /v CredProvDisabled /f`).
 
 ### 7b. Güvenli mod
 
 Güvenli modda Pulsar Seat hizmeti çalışmaz; bileşen hizmete ulaşamadığı için hiçbir şeyi
 gizlemez ve görünmez. Normal Windows oturum açma ekranı gelir. Oradan 7a'daki komutları
-çalıştırın. (Güvenli moda geçmek için oturum açma ekranında **Shift** basılıyken
+çalıştır. (Güvenli moda geçmek için oturum açma ekranında **Shift** basılıyken
 **Yeniden başlat**, sonra **Sorun gider > Gelişmiş seçenekler > Başlangıç Ayarları**.)
 
 ### 7c. Elle kayıt silmek (çalışan Windows'ta)
 
-Yönetici komut isteminde Pulsar Seat'e ait yalnızca şu dört anahtarı silin; başka
-anahtarlara dokunmayın:
+Yönetici komut isteminde Pulsar Seat'e ait yalnızca şu dört anahtarı sil; başka
+anahtarlara dokunma:
 
 ```bat
 reg delete "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Provider Filters\{FDC3F428-E8C8-455F-AA01-6CEB41E3155E}" /f
@@ -355,9 +355,9 @@ reg delete "HKLM\SOFTWARE\Classes\CLSID\{C086BD57-C066-4FBA-ACED-7679C157E3DC}" 
 
 ### 7d. Windows'a hiç girilemiyorsa: kurtarma ortamından (WinRE)
 
-§4'teki gibi kurtarma ortamında komut istemini açın ve Windows bölümünü bulun (aşağıda
+§4'teki gibi kurtarma ortamında komut istemini aç ve Windows bölümünü bul (aşağıda
 `D:`). Kayıt defterinin SOFTWARE kovanını yükleyip yalnızca Pulsar Seat anahtarlarını
-silin, sonra kovanı kaldırın:
+sil, sonra kovanı kaldır:
 
 ```bat
 reg load HKLM\OFFSOFT D:\Windows\System32\config\SOFTWARE
@@ -369,7 +369,7 @@ reg unload HKLM\OFFSOFT
 ```
 
 Bir anahtar "bulunamadı" derse sorun değil; o parça zaten yoktur. Sonra bilgisayarı
-yeniden başlatın. Kayıt silindiğinde Windows'un kendi oturum açma ekranı eksiksiz geri
+yeniden başlat. Kayıt silindiğinde Windows'un kendi oturum açma ekranı eksiksiz geri
 gelir.
 
 
@@ -378,9 +378,9 @@ gelir.
 Koltuk görüntüsü sunucudan grafik hattıyla (EGFX) gelir; çoğunlukla H.264 olarak
 kodlanır ve ekran kartında çözülür. Bazı sürücülerde bu yol bozuk renkler, donan bölgeler
 ya da siyah ekran verebilir. Koltuk sunucusu (`pulsar-seat-host.exe`) aşağıdaki ortam
-değişkenlerini okur. Bunları **sistem ortam değişkeni** olarak ayarlayın (yönetici komut
-istemi), sonra koltuğu yönetici uygulamasından yeniden başlatın (değer koltuk sunucusu
-her başladığında okunur). Önce birincisini deneyin, yetmezse ikincisini ekleyin:
+değişkenlerini okur. Bunları **sistem ortam değişkeni** olarak ayarla (yönetici komut
+istemi), sonra koltuğu yönetici uygulamasından yeniden başlat (değer koltuk sunucusu
+her başladığında okunur). Önce birincisini dene, yetmezse ikincisini ekle:
 
 ```
 setx /M PULSAR_SEAT_H264_DECODER software
@@ -388,7 +388,7 @@ setx /M PULSAR_SEAT_GFX no-h264
 ```
 
 - `PULSAR_SEAT_H264_DECODER=software`: H.264 ekran kartı yerine işlemcide çözülür. İlk
-  deneyin; görüntü düzelirse sorun ekran kartı sürücüsündedir.
+  dene; görüntü düzelirse sorun ekran kartı sürücüsündedir.
 - `PULSAR_SEAT_GFX=no-h264`: grafik hattı kalır ama H.264 istenmez (RemoteFX ve benzeri
   kodlayıcılar kullanılır).
 - `PULSAR_SEAT_GFX=bitmap` (ya da `off`): grafik hattı hiç açılmaz, eski bitmap
@@ -396,13 +396,13 @@ setx /M PULSAR_SEAT_GFX no-h264
 - `PULSAR_SEAT_GFX_ZERO_COPY=0`: ekran kartında çözülen görüntü işlemciye hiç kopyalanmadan
   doğrudan ekrana verilir ("sıfır kopya" yolu). Görüntü yalnızca bu yol açıkken bozuluyorsa
   (yanlış renkler, titreyen ya da eski kalan bölgeler, imleç izi) bu değişkenle yolu
-  kapatın; H.264 yine ekran kartında çözülür, görüntü eskisi gibi işlemci üzerinden
+  kapat; H.264 yine ekran kartında çözülür, görüntü eskisi gibi işlemci üzerinden
   gelir.
-- Geri almak için değişkeni silin (`reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" /v PULSAR_SEAT_GFX /f`)
-  ve koltuğu yeniden başlatın.
+- Geri almak için değişkeni sil (`reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" /v PULSAR_SEAT_GFX /f`)
+  ve koltuğu yeniden başlat.
 
 Koltuk sunucusu günlüğünde (`%ProgramData%\Pulsar Seat\logs\host-NN.log`, NN = koltuk
-numarası, örneğin `host-02.log`) şu satırı arayın:
+numarası, örneğin `host-02.log`) şu satırı ara:
 
 ```
 seat host: gfx avc444 v0xa0701 decoder=hardware frames=… h264=… errors=… pic_dropped=… dropped=… resyncs=… fallbacks=… …
@@ -419,13 +419,13 @@ seat host: gfx avc444 v0xa0701 decoder=hardware frames=… h264=… errors=… p
   yolundan gelir).
 - `present_skipped`, `acks_held` artıyorsa ekran yetişemiyor; koltuk sunucusu bu sırada
   kareleri birleştirir ve sunucudan yavaşlamasını ister. `acks_forced` sürekli artıyorsa
-  ekran uzun süre takılı kalıyor demektir; günlüğü sorun bildirimine ekleyin.
+  ekran uzun süre takılı kalıyor demektir; günlüğü sorun bildirimine ekle.
 - `errors`, `pic_dropped`, `dropped` artıyorsa görüntünün bir kısmı çizilemedi; koltuk
   sunucusu bu durumda sunucudan ekranı yeniden ister (`resyncs`). `fallbacks` 0'dan
   büyükse ekran kartıyla çözme sürekli başarısız olduğu için çalışırken işlemciye
   geçildi.
-- Sayılar sürekli artıyor ve görüntü düzelmiyorsa yukarıdaki ayarları deneyin ve
-  günlüğü sorun bildirimine ekleyin.
+- Sayılar sürekli artıyor ve görüntü düzelmiyorsa yukarıdaki ayarları dene ve
+  günlüğü sorun bildirimine ekle.
 
 
 ## 9. Kiosk koltukları: fare bir alana kilitli, pencere öne gelmiyor
@@ -435,11 +435,11 @@ koltuğuysa Pulsar Seat sistem imlecini bir "odak alanına" kilitler ve öne gel
 sabitler. Kiosk kabuğu çökerse ya da hizmet yanıt vermezse fare bu alanda kalabilir ya da
 Windows pencereleri öne gelmeyebilir.
 
-1. Konsol klavyesinde **Ctrl+Alt+Del**'e basın, sonra **İptal**'i seçin. Windows bu
+1. Konsol klavyesinde **Ctrl+Alt+Del**'e bas, sonra **İptal**'i seç. Windows bu
    sırada imleç kilidini kaldırır.
 2. Kiosk koltuğunda ana ekrana dönmek için alt çubuktaki düğmeyi ya da
-   **Ctrl+Alt+Home**'u kullanın (Ctrl+Alt+Del kiosk koltuğunda bütün koltukları etkiler).
-3. Sorun sürüyorsa yönetici komut isteminde kiosk koltuklarını kapatın; hizmet durunca
+   **Ctrl+Alt+Home**'u kullan (Ctrl+Alt+Del kiosk koltuğunda bütün koltukları etkiler).
+3. Sorun sürüyorsa yönetici komut isteminde kiosk koltuklarını kapat; hizmet durunca
    bütün kiosk kabukları ve içlerindeki uygulamalar kapanır:
 
 ```
@@ -447,12 +447,12 @@ Windows pencereleri öne gelmeyebilir.
 sc stop PulsarSeat
 ```
 
-4. Kilit hâlâ kalkmadıysa oturumu kapatıp yeniden açın; imleç kilidi ve ön plan kilidi
+4. Kilit hâlâ kalkmadıysa oturumu kapatıp yeniden aç; imleç kilidi ve ön plan kilidi
    oturumla birlikte biter.
 
 Bilinen sınırlar: ham giriş, DirectInput ya da XInput kullanan oyunlar koltuğun kendi
 aygıtlarını yalnızca uygulama başına yalıtım açıksa alır. Tam ekran oyunlar için kiosk
-uygulamasında "Tam ekran" seçin; bilgisayarda aynı anda yalnızca bir oyun gerçek tam
+uygulamasında "Tam ekran" seç; bilgisayarda aynı anda yalnızca bir oyun gerçek tam
 ekranda olabilir. Mağaza (UWP / MSIX) uygulamaları uygulama kimliğiyle (AUMID) eklenir ve
 her Windows sürümünde açılmayabilir. Giriş süzgeci kurulu değilse Pulsar kiosk
 klavyelerinin sistem tuşlarını aygıta göre ayırıp 1. koltuktan uzak tutmaya çalışır; kiosk
@@ -469,23 +469,23 @@ ya da ağ üzerinden oturum açamaz.
 
 1. Güncellemeden önce kiosk uygulamalarının ayarları ve verileri 1. koltuğun kullanıcısının
    profilindeydi; yeni koltuk kullanıcısının profili boş başlar. Bu veriler taşınmaz;
-   gerekiyorsa uygulamanın kendi dışa / içe aktarma özelliğini kullanın.
+   gerekiyorsa uygulamanın kendi dışa / içe aktarma özelliğini kullan.
 2. Yönetici uygulamasında "Bir kiosk koltuğunun kendi kullanıcısı açılamadı" notu varsa o
    koltuk 1. koltuğun kullanıcısıyla çalışıyordur. Hizmet günlüğünde (`logs\service.log`)
-   `could not be logged on` satırına bakın: kayıtlı parola yanlışsa koltuğun hesabını ve
-   parolasını yeniden girin; `PulsarKiosk..` adında Pulsar'ın oluşturmadığı bir hesap
-   varsa onu yeniden adlandırın.
+   `could not be logged on` satırına bak: kayıtlı parola yanlışsa koltuğun hesabını ve
+   parolasını yeniden gir; `PulsarKiosk..` adında Pulsar'ın oluşturmadığı bir hesap
+   varsa onu yeniden adlandır.
 3. Eski davranışa dönmek için Temel sekmesinde "Her kiosk koltuğu kendi Windows
-   kullanıcısıyla çalışsın" seçeneğini kapatın. Bir koltuk kiosk koltuğu olmaktan çıkınca
+   kullanıcısıyla çalışsın" seçeneğini kapat. Bir koltuk kiosk koltuğu olmaktan çıkınca
    Pulsar'ın o koltuktaki hesabı hizmetin sonraki açılışında yalnızca **devre dışı
    bırakılır**; profili (kayıtlar, tarayıcı profilleri) kalır. Kalıcı olarak silmek için
-   koltuk menüsündeki "Koltuğun kiosk kullanıcısını sil…" komutunu kullanın. Kaldırmada
+   koltuk menüsündeki "Koltuğun kiosk kullanıcısını sil…" komutunu kullan. Kaldırmada
    hesaplar silinir; profilleri yalnızca "ayarları ve günlükleri de sil" seçilirse
    (`REMOVEUSERDATA=1`). Seçeneği kapatmak hiçbir şeyi silmez.
 4. Kiosk koltukları bir güvenlik sınırı değildir: bütün kiosk koltukları tek bir Windows
    masaüstünü paylaşır, bir koltuktaki program diğerlerinin klavyesini, ekranını ve
    panosunu okuyabilir (normal pano çağrılarını kullanan uygulamalar için Pulsar'ın koltuk
-   başına panosu vardır). Bir kiosk koltuğunda kişisel ya da iş hesabıyla oturum açmayın;
+   başına panosu vardır). Bir kiosk koltuğunda kişisel ya da iş hesabıyla oturum açma;
    koltuğun kayıtlı hesabı kullanılırsa yönetici uygulaması uyarır.
 
 ## 10. Kiosk koltuğunun sesi kendi aygıtından çıkmıyor
@@ -495,36 +495,36 @@ verildiyse, kiosk kabuğu koltuğun her uygulamasına bu aygıtı "uygulama baş
 aygıt" olarak verir (Windows 10 1803 ve sonrası). Yönetici uygulamasında Kiosk sütununun
 altındaki "Ses:" satırı koltuğun aygıtını gösterir.
 
-1. "koltuğa ayrı ses aygıtı atanmamış" yazıyorsa ses aygıtını yalnızca bu koltuğa atayın
+1. "koltuğa ayrı ses aygıtı atanmamış" yazıyorsa ses aygıtını yalnızca bu koltuğa ata
    (birden çok koltuğa atanmış aygıt sayılmaz).
 2. Koltuğun alt çubuğunda "uygulama başına ses aygıtı yok" ya da "yönlendirilemedi"
    yazıyorsa Windows bu ayarı kabul etmedi; ses 1. koltuğun varsayılan aygıtından çıkar.
    Bu ayar belgelenmemiş bir Windows arabirimiyle yapılır ve bir Windows güncellemesi onu
    bozabilir.
 3. Uygulama sesi hâlâ eski aygıttan çalıyorsa uygulamayı "Oturumu kapat" ile yeniden
-   başlatın: bazı uygulamalar yeni aygıtı yalnızca yeni açtıkları seste kullanır.
-4. Aynı programı iki kiosk koltuğunda çalıştırmayın: Windows bu ayarı program başına
+   başlat: bazı uygulamalar yeni aygıtı yalnızca yeni açtıkları seste kullanır.
+4. Aynı programı iki kiosk koltuğunda çalıştırma: Windows bu ayarı program başına
    saklar, iki koltuk aynı aygıtı paylaşır (yönetici uygulaması bunu uyarır).
 5. Windows Ayarlar > Sistem > Ses > Uygulama ses düzeyi ve cihaz tercihleri sayfasında
-   kalmış bir kayıt varsa oradan "Sıfırla" ile temizleyebilirsiniz.
+   kalmış bir kayıt varsa oradan "Sıfırla" ile temizleyebilirsin.
 
 ## 10a. Steam ya da başka bir program yalnızca bir koltukta çalışıyor
 
-- **Steam:** *Gelişmiş > Uyumluluk > Her koltukta Steam* seçeneğini açın, `steam.exe`'yi
-  işlem başına yama hedef listesine ekleyin ve her koltuğa kendi Steam hesabını verin. 1.
+- **Steam:** *Gelişmiş > Uyumluluk > Her koltukta Steam* seçeneğini aç, `steam.exe`'yi
+  işlem başına yama hedef listesine ekle ve her koltuğa kendi Steam hesabını ver. 1.
   koltuk Steam'in olağan davranışını korur. Tek bir Steam kurulumunu paylaşan iki koltuk
   oyun kitaplığını da paylaşır: aynı oyunu iki koltukta aynı anda kurmak ya da güncellemek
   başarısız olabilir. Kendi kitaplığı gereken koltuk kendi Steam kurulum klasörünü alır (o
-  `steam.exe`'yi koltuğun başlangıç uygulamalarına ekleyin).
+  `steam.exe`'yi koltuğun başlangıç uygulamalarına ekle).
 - **Eski Steam eklentisi:** ön denetim listesinde *Eski Steam eklenti DLL'si* görünürse,
   `steam.exe`'nin yanında eski bir "multibox" aracından kalma bir `version.dll` vardır.
   *Gelişmiş > Uyumluluk > Eski Steam eklenti DLL'si > Ara* ile onu Pulsar Seat'in karantina
-  klasörüne taşıyabilir (ve geri koyabilirsiniz). Pulsar Seat onu asla silmez.
+  klasörüne taşıyabilir (ve geri koyabilirsin). Pulsar Seat onu asla silmez.
 - **Diğer tek kopyalı programlar:** programı *Tek kopyalı programlar* altına, çalışan bir
-  kopyayı bulmak için kullandığı nesnenin adıyla ekleyin (adı programın üreticisi ya da
+  kopyayı bulmak için kullandığı nesnenin adıyla ekle (adı programın üreticisi ya da
   belgeleri verir; Sysinternals Handle gibi araçlar adlandırılmış nesneleri gösterir).
   Program işlem başına yama hedef listesinde de olmalıdır. Hile koruması olan oyunları asla
-  eklemeyin. Bilgisayar genelinde tek bir hizmetle konuşan programlar bu yolla ayrılamaz.
+  ekleme. Bilgisayar genelinde tek bir hizmetle konuşan programlar bu yolla ayrılamaz.
 - **Koltuğa göre değişmesi gereken ayarlar:** koltuk menüsündeki *Ortam ve oturum açma…*
   yalnızca o koltuğun kullanıcısı için ortam değişkenleri ayarlar (ör. bir oyunun bir
   değişkenden okuduğu profil klasörü).
@@ -532,11 +532,11 @@ altındaki "Ses:" satırı koltuğun aygıtını gösterir.
 ## 10b. Koltuk bilgisayarında Windows Update, hızlı başlatma, Defender
 
 Üçü de isteğe bağlıdır ve varsayılan olarak kapalıdır (*Gelişmiş > Uyumluluk*). Her biri
-yalnızca belgelenmiş ayarları yazar, kaydedilir ve kapattığınızda, Pulsar Seat'i
-kapattığınızda ya da kaldırdığınızda geri gelir. Windows Update ayarları güncellemeleri
+yalnızca belgelenmiş ayarları yazar, kaydedilir ve kapattığında, Pulsar Seat'i
+kapattığında ya da kaldırdığında geri gelir. Windows Update ayarları güncellemeleri
 erteler ve etkin saatleri ayarlar; güncellemeleri asla engellemez, Windows Home da bu
 ayarları yok sayar. Defender dışlamaları `defender_unavailable` bildirirse başka bir
-virüsten koruma ürünü etkindir: dışlamaları orada ekleyin.
+virüsten koruma ürünü etkindir: dışlamaları orada ekle.
 
 ## 11. Dil
 
@@ -546,8 +546,8 @@ Seçim kullanıcı başınadır. Hizmetin ya da kurulumun yazdığı metinler (O
 aracısının bildirim alanı menüsü, kiosk çubuğu, oturum açma kutucukları, hizmet açıklaması)
 onları yazan işlemin Windows arayüz dilini izler (HYPOTHESIS: LocalSystem olarak çalışan
 hizmet için bu, bilgisayarın varsayılan arayüz dilidir). Bunlar için tek bir dili zorlamak
-isterseniz `PULSAR_SEAT_LANG` sistem ortam değişkenini `en` ya da `tr` yapıp bilgisayarı
-yeniden başlatın (hizmetler sistem ortam değişkenlerini yalnızca Windows açılırken okur).
+istersen `PULSAR_SEAT_LANG` sistem ortam değişkenini `en` ya da `tr` yapıp bilgisayarı
+yeniden başlat (hizmetler sistem ortam değişkenlerini yalnızca Windows açılırken okur).
 MSI İngilizcedir; Türkçe MSI `installer\scripts\build-installer.ps1 -Language tr-TR` ile
 derlenir.
 
@@ -560,10 +560,10 @@ standart `RDP-Tcp` dinleyicisi değiştirilmez). Bu yol kullanılamazsa koltuk y
 Masaüstü ekranında açılır ve koltuk sayfası nedenini "Kendi ekranı kullanılmadı" altında
 gösterir:
 
-- *kayıtlı; Uzak Masaüstü hizmetini ya da bilgisayarı yeniden başlatın*: Windows yeni bir
+- *kayıtlı; Uzak Masaüstü hizmetini ya da bilgisayarı yeniden başlat*: Windows yeni bir
   dinleyiciyi yalnızca Uzak Masaüstü hizmeti başlarken yükler. Koltukları durdurup
-  bilgisayarı yeniden başlatın.
-- *sağlayıcı dosyası eksik ya da başka bir işlemci için*: kurulumu onarın.
+  bilgisayarı yeniden başlat.
+- *sağlayıcı dosyası eksik ya da başka bir işlemci için*: kurulumu onar.
 - *Pulsar ekran sürücüsü yüklü değil*: sürücü henüz imzalı değil (Windows Server WHQL imzalı
   sürücü ister); koltuk Uzak Masaüstü ekranında çalışmaya devam eder.
 
@@ -580,4 +580,4 @@ sc start PulsarSeat
 ```
 
 Hizmet başlarken dinleyicisini ve COM kaydını kaldırır. Geri almak için değeri silip
-hizmeti yeniden başlatın. Pulsar Seat kaldırıldığında ikisi de silinir.
+hizmeti yeniden başlat. Pulsar Seat kaldırıldığında ikisi de silinir.

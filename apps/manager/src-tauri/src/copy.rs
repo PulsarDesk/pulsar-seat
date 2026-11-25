@@ -12,15 +12,15 @@ pub const TRAY_SHOW: Text = Text::new("Show the window", "Pencereyi göster");
 pub const TRAY_START: Text = Text::new("Start seats", "Koltukları başlat");
 pub const TRAY_TOGGLE: Text = Text::new("Turn Pulsar Seat on / off", "Pulsar Seat'i aç / kapat");
 pub const TRAY_QUIT: Text = Text::new("Quit", "Çıkış");
-pub const PICK_FOLDER: Text = Text::new("Choose the folder whose programs to add", "Programları eklenecek klasörü seçin");
-pub const PICK_PROGRAM: Text = Text::new("Choose a program", "Program seçin");
+pub const PICK_FOLDER: Text = Text::new("Choose the folder whose programs to add", "Programları eklenecek klasörü seç");
+pub const PICK_PROGRAM: Text = Text::new("Choose a program", "Program seç");
 pub const FILTER_PROGRAMS: Text = Text::new("Programs and shortcuts", "Programlar ve kısayollar");
 pub const FILTER_ALL: Text = Text::new("All files", "Bütün dosyalar");
-pub const PICK_VM_IMAGE: Text = Text::new("Choose a Windows image or disk", "Windows görüntüsü ya da diski seçin");
+pub const PICK_VM_IMAGE: Text = Text::new("Choose a Windows image or disk", "Windows görüntüsü ya da diski seç");
 pub const FILTER_VM_IMAGES: Text = Text::new("Windows images and disks", "Windows görüntüleri ve diskleri");
-pub const PICK_LANGUAGE_CAB: Text = Text::new("Choose a language pack", "Dil paketi seçin");
+pub const PICK_LANGUAGE_CAB: Text = Text::new("Choose a language pack", "Dil paketi seç");
 pub const FILTER_CAB: Text = Text::new("Language packs", "Dil paketleri");
-pub const PICK_HOST_FOLDER: Text = Text::new("Choose a folder", "Klasör seçin");
+pub const PICK_HOST_FOLDER: Text = Text::new("Choose a folder", "Klasör seç");
 
 #[cfg(test)]
 pub const ALL: &[(&str, &Text)] = seat_core::text_table![

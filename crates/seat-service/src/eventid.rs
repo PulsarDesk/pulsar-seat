@@ -44,7 +44,7 @@ const T_SAFE_MODE: Text = Text::new(
     "Pulsar Seat is in safe mode: seats are not started automatically.",
     "Pulsar Seat güvenli kipte: koltuklar kendiliğinden başlatılmıyor.",
 );
-const T_OS_BUILD_CHANGED: Text = Text::new("The Windows version changed; check the seats.", "Windows sürümü değişti; koltukları denetleyin.");
+const T_OS_BUILD_CHANGED: Text = Text::new("The Windows version changed; check the seats.", "Windows sürümü değişti; koltukları denetle.");
 const T_PIPE_FAILED: Text = Text::new("The Pulsar Seat control channel could not open.", "Pulsar Seat denetim kanalı açılamadı.");
 const T_CONFIG_STORE_FAILED: Text = Text::new(
     "The Pulsar Seat configuration could not be read or saved.",

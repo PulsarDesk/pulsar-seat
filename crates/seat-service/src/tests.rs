@@ -212,6 +212,18 @@ fn boot_enabled_manual_and_status() {
 }
 
 #[test]
+fn status_reports_the_windows_edition_once() {
+    // Redesign v2 Q-P4-4: the manager's platform chip reads the edition from get_status
+    // (any status reader), not from the admin-only host report.
+    let h = harness();
+    assert_eq!(h.s.status().windows_edition.as_deref(), Some("Mock"));
+    let probes = || h.f.session.rec.calls().iter().filter(|c| *c == "probe").count();
+    let before = probes();
+    assert_eq!(h.s.status().windows_edition.as_deref(), Some("Mock"));
+    assert_eq!(probes(), before, "the edition is cached");
+}
+
+#[test]
 fn frame_interval_reaches_the_session_backend_before_prepare_and_follows_monitors() {
     use seat_core::device::{DeviceDetails, DisplayInfo, DisplayMode};
     let h = harness();

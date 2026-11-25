@@ -49,7 +49,7 @@ mod copy {
         "This Windows account is already signed in on another seat. This session will close shortly.",
         "Bu Windows hesabı başka bir koltukta zaten açık. Bu oturum birazdan kapatılacak.",
     );
-    pub const SEAT_STARTING: Text = Text::new("The seat is getting ready, please wait.", "Koltuk hazırlanıyor, lütfen bekleyin.");
+    pub const SEAT_STARTING: Text = Text::new("The seat is getting ready, please wait.", "Koltuk hazırlanıyor, lütfen bekle.");
     pub const GENERIC: Text = Text::new("Pulsar Seat sent a notice.", "Pulsar Seat bir bildirim gönderdi.");
     /// `{0}` = seat number.
     pub const SWITCH_TO: Text = Text::new("Switch to seat {0}", "{0}. koltuğa geç");
