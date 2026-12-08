@@ -23,10 +23,8 @@ Windows "Disconnect this display" on a seat monitor must stick while the seat do
 
 ## Next
 
-- Gates (clippy aarch64 + x86_64, cargo test of the touched crates, then workspace).
+- DONE: clippy -D warnings clean aarch64 + x86_64; seat-core 142, seat-display 144, seat-service 403 tests pass (seat-core `no_mojibake` fails on main already: ioctl.rs, com.rs). Workspace run still to do.
 - DONE 23:02: gaming PC runs e9b0009 + b890584 service (hand-copied, see docs/local/README.md, revert steps there). Service up, no attach at start.
-  e9b0009 (`target/wt-monitor-idle-e9b`), build x64 `pulsar-seat-service.exe`, back up the
-  installed exe, stop service, copy, start.
 - Maintainer test: seat off -> disconnect a VG27A in Settings -> stays out. Start that seat ->
   monitor attached before bind, picture on it. Stop seat -> monitor stays.
 - After the test: commit on main, push only on the maintainer's go.
