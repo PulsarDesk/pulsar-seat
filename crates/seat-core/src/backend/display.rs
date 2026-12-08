@@ -67,6 +67,15 @@ pub struct TopologyPlan {
     /// attached without being listed here.
     #[serde(default)]
     pub attach: Vec<DeviceKey>,
+    /// Seats of `seats` that do not run now (off, failed, waiting for a display, stopping).
+    /// Their targets stay reserved (taken out of the desktop where the backend does that,
+    /// never detached as unused), but a target outside the desktop is not attached for
+    /// them: the user may take a seat monitor out of the desktop while its seat does not
+    /// run, and it is attached again only when the seat starts (gaming PC 2026-12-08: the
+    /// window presenter's seat monitors came back after every Windows "Disconnect this
+    /// display", with no seat running).
+    #[serde(default)]
+    pub idle: Vec<SeatNumber>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

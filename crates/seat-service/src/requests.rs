@@ -285,7 +285,7 @@ impl Service {
                 let relabel = (!picked_before && w.picked).then(|| w.overlay_labels());
                 drop(st);
                 if extend {
-                    let plan = seat_core::backend::display::TopologyPlan { console: monitors.clone(), seats: Vec::new(), attach: monitors };
+                    let plan = seat_core::backend::display::TopologyPlan { console: monitors.clone(), seats: Vec::new(), attach: monitors, idle: vec![] };
                     self.backends().display.apply_topology(&plan)?;
                 }
                 if let Some(labels) = relabel {

@@ -254,6 +254,21 @@ pub fn plan_topology(
     live: &[Candidate],
     journal: &TopologyJournal,
 ) -> TopologyActions {
+    plan_topology_with(takes_out, reserved, console, attach, live, journal, &[])
+}
+
+/// [`plan_topology`] with `idle`: reserved targets of seats that do not run. They stay
+/// reserved (taken out, named for the give-back) but are never attached
+/// (`TopologyPlan::idle`).
+pub fn plan_topology_with(
+    takes_out: bool,
+    reserved: &[Candidate],
+    console: &[Candidate],
+    attach: bool,
+    live: &[Candidate],
+    journal: &TopologyJournal,
+    idle: &[TargetRef],
+) -> TopologyActions {
     let mut a = TopologyActions::default();
     let mut out: Vec<&Candidate> = Vec::new();
     if takes_out {
@@ -354,7 +369,8 @@ pub fn plan_topology(
     // the give-back loop: `restoring` pairs with the first entries of `request.restore`.
     if attach {
         let mut todo: Vec<&Candidate> = Vec::new();
-        for c in console.iter().chain(reserved.iter()) {
+        let idle_seat = |c: &Candidate| idle.contains(&c.target) && !console.iter().any(|k| k.target == c.target);
+        for c in console.iter().chain(reserved.iter().filter(|c| !idle_seat(c))) {
             let taken = out.iter().any(|o| o.target == c.target);
             let restored = a.request.restore.iter().any(|r| r.target == c.target && r.activate);
             if taken || restored || c.active || !c.available || c.specialized || todo.iter().any(|x| x.target == c.target) {
@@ -756,6 +772,40 @@ mod tests {
         let l = vec![cand(1, true, false, None), spec.clone()];
         let d = plan_topology(true, std::slice::from_ref(&spec), &l[..1], true, &l, &TopologyJournal::default());
         assert!(d.attaching.is_empty());
+        assert_eq!(d.request.remove, vec![RemoveTarget { target: t(3), specialize: true }]);
+    }
+
+    #[test]
+    fn idle_seat_targets_are_neither_attached_nor_detached() {
+        // Gaming PC 2026-12-08: t3 is seat 2's monitor, Pulsar attached it for an earlier
+        // start (journaled), seat 2 does not run and the user took t3 out of the desktop.
+        let off = cand_off(3);
+        let j = TopologyJournal {
+            version: 1,
+            entries: vec![JournalEntry { key: off.key.clone(), monitor_path: off.monitor_path.clone(), specialized: false, deactivated: false, attached: true, rect: None }],
+        };
+        let live = vec![cand(1, true, false, None), off.clone()];
+        let idle = plan_topology_with(false, &live[1..], &live[..1], true, &live, &j, &[t(3)]);
+        assert!(idle.request.is_empty() && idle.attaching.is_empty() && idle.detaching.is_empty());
+        let of = |k: &DeviceKey| live.iter().find(|c| &c.key == k).map(|c| c.target);
+        assert_eq!(journal_after(&j, &idle, &TopologyOutcome::default(), of), j, "entry kept for the seat's next start");
+        // Without a journal entry either: not attached.
+        assert!(plan_topology_with(false, &live[1..], &live[..1], true, &live, &TopologyJournal::default(), &[t(3)]).request.is_empty());
+        // Idle while in the desktop: left there, not detached.
+        let on = vec![cand(1, true, false, None), cand(3, true, false, None)];
+        let kept = plan_topology_with(false, &on[1..], &on[..1], true, &on, &j, &[t(3)]);
+        assert!(kept.request.is_empty() && kept.detaching.is_empty());
+        // The seat starts (no longer idle): attached again.
+        let start = plan_topology_with(false, &live[1..], &live[..1], true, &live, &j, &[]);
+        assert_eq!(start.attaching, vec![t(3)]);
+        // Seat 1 names it explicitly (`attach`) too: attached even while the seat is idle.
+        let both = plan_topology_with(false, &live[1..], &live, true, &live, &j, &[t(3)]);
+        assert_eq!(both.attaching, vec![t(3)]);
+        // Display Core: an idle seat's target is still taken out.
+        let mut spec = cand(3, true, false, Some(true));
+        spec.rect = None;
+        let l = vec![cand(1, true, false, None), spec.clone()];
+        let d = plan_topology_with(true, std::slice::from_ref(&spec), &l[..1], true, &l, &TopologyJournal::default(), &[t(3)]);
         assert_eq!(d.request.remove, vec![RemoveTarget { target: t(3), specialize: true }]);
     }
 

@@ -623,7 +623,7 @@ impl Service {
             return;
         }
         if needs_display {
-            self.force_assign_outputs();
+            self.assign_outputs_at_start(seat);
         }
 
         // Per-seat preferences (clone groups, software cursor, mode follow) first: the

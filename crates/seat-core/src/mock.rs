@@ -326,6 +326,8 @@ pub struct MockDisplay {
     pub rec: Recorder,
     pub devices: Mutex<Vec<Device>>,
     pub hotplug: SinkSlot,
+    /// Every plan `apply_topology` got, in order.
+    pub plans: Mutex<Vec<TopologyPlan>>,
 }
 
 impl DisplayBinding for MockDisplay {
@@ -351,6 +353,7 @@ impl DisplayBinding for MockDisplay {
     }
     fn apply_topology(&self, plan: &TopologyPlan) -> BackendResult<TopologyReport> {
         self.rec.hit(format!("apply_topology {}", plan.console.len()))?;
+        lock(&self.plans).push(plan.clone());
         Ok(TopologyReport::default())
     }
     fn configure_seat(&self, seat: SeatNumber, prefs: &crate::backend::display::SeatDisplayPrefs) {

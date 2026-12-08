@@ -50,7 +50,7 @@
 
 use crate::console::{Console, ConsoleCommand, IdentifyItem};
 use crate::model::{build_monitors, diff_devices, resolve_key, virtual_rects, LiveMonitor, Resolution};
-use crate::topology::{journal_after, journal_before, plan_topology, Candidate, TargetRef, TopologyJournal};
+use crate::topology::{journal_after, journal_before, plan_topology_with, Candidate, TargetRef, TopologyJournal};
 use seat_core::backend::display::{
     DisplayBackendKind, DisplayBinding, DisplayCaps, OutputPlacement, SeatDisplayPrefs, SeatOutputs, TopologyPlan, TopologyReport,
 };
@@ -562,7 +562,15 @@ impl DisplayBinding for Binding {
                 live.iter().filter(|m| attach_keys.contains(&m.device.key)).map(cand).collect()
             };
             let attach = inner.kind != DisplayBackendKind::ConsoleOnly && lock(&inner.state).journal_refused.is_none();
-            let actions = plan_topology(takes_out, &reserved, &console_cands, attach, &all, &journal);
+            // Seats that do not run: their targets are not attached (`TopologyPlan::idle`).
+            let idle_keys: Vec<DeviceKey> =
+                plan.seats.iter().filter(|(s, _)| plan.idle.contains(s)).flat_map(|(_, k)| k.iter().cloned()).collect();
+            let idle: Vec<TargetRef> = inner
+                .resolve_all(&idle_keys, &live)
+                .into_iter()
+                .filter_map(|(_, m)| m.map(|m| TargetRef { adapter_luid: m.target.adapter_luid, target_id: m.target.target_id }))
+                .collect();
+            let actions = plan_topology_with(takes_out, &reserved, &console_cands, attach, &all, &journal, &idle);
             if actions.kept_for_console {
                 log::warn!("display: seat targets stay in the console desktop: seat 1 would have no monitor left");
             }
@@ -1225,7 +1233,7 @@ mod tests {
         // Bug 9 (gaming PC E2E): the connected target outside the desktop is attached by the
         // seat's plan (explicit CCD paths, journaled), then binds as a desktop target.
         let k3 = devs[2].key.clone();
-        let plan = TopologyPlan { console: vec![devs[0].key.clone()], seats: vec![(s(2), vec![k2.clone()]), (s(3), vec![k3.clone()])], attach: vec![] };
+        let plan = TopologyPlan { console: vec![devs[0].key.clone()], seats: vec![(s(2), vec![k2.clone()]), (s(3), vec![k3.clone()])], attach: vec![], idle: vec![] };
         let r = b.apply_topology(&plan).unwrap();
         assert!(r.changed);
         assert!(r.missing.is_empty(), "{:?}", r.missing);
@@ -1244,7 +1252,7 @@ mod tests {
         // Same plan again: nothing to do.
         assert!(!b.apply_topology(&plan).unwrap().changed);
         // Seat 3 no longer uses it: the path goes again and the journal is empty.
-        let r = b.apply_topology(&TopologyPlan { console: vec![devs[0].key.clone()], seats: vec![(s(2), vec![k2.clone()])], attach: vec![] }).unwrap();
+        let r = b.apply_topology(&TopologyPlan { console: vec![devs[0].key.clone()], seats: vec![(s(2), vec![k2.clone()])], attach: vec![], idle: vec![] }).unwrap();
         assert!(r.changed && r.removed.is_empty());
         assert!(b.topology_journal().entries.is_empty());
         assert_eq!(b.bind_seat(s(3), std::slice::from_ref(&k3)).unwrap_err().reason, "no_display");
@@ -1254,7 +1262,7 @@ mod tests {
         let (b, c) = setup(DisplayBackendKind::ConsoleOnly, vec![target(5, 1, true, 0), target(5, 3, false, 0)]);
         let devs = b.enumerate().unwrap();
         let all: Vec<DeviceKey> = devs.iter().map(|d| d.key.clone()).collect();
-        let r = b.apply_topology(&TopologyPlan { console: all.clone(), seats: vec![], attach: all }).unwrap();
+        let r = b.apply_topology(&TopologyPlan { console: all.clone(), seats: vec![], attach: all, idle: vec![] }).unwrap();
         assert!(!r.changed && r.missing == vec![devs[1].key.clone()]);
         assert!(lock(&c.cmds).is_empty());
     }
@@ -1271,11 +1279,11 @@ mod tests {
         let both = vec![k1.clone(), k3.clone()];
         // Product enabled, no seat uses the monitor: the service lists it as a console
         // monitor (default mask) without `attach`. Left alone.
-        let idle = TopologyPlan { console: both.clone(), seats: vec![], attach: vec![] };
+        let idle = TopologyPlan { console: both.clone(), seats: vec![], attach: vec![], idle: vec![] };
         assert!(!b.apply_topology(&idle).unwrap().changed);
         assert!(!active(&c) && b.topology_journal().entries.is_empty());
         // Seat 2 gets it: attached and journaled.
-        let seat2 = TopologyPlan { console: vec![k1.clone()], seats: vec![(s(2), vec![k3.clone()])], attach: vec![] };
+        let seat2 = TopologyPlan { console: vec![k1.clone()], seats: vec![(s(2), vec![k3.clone()])], attach: vec![], idle: vec![] };
         assert!(b.apply_topology(&seat2).unwrap().changed);
         assert!(active(&c) && b.topology_journal().entries[0].attached);
         // Dropped from the seat config (unassigned again): detached, journal empty.
@@ -1286,11 +1294,11 @@ mod tests {
         // attach): detached the same way.
         b.apply_topology(&seat2).unwrap();
         assert!(active(&c));
-        b.apply_topology(&TopologyPlan { console: both.clone(), seats: vec![], attach: vec![] }).unwrap();
+        b.apply_topology(&TopologyPlan { console: both.clone(), seats: vec![], attach: vec![], idle: vec![] }).unwrap();
         assert!(!active(&c) && b.topology_journal().entries.is_empty());
         // Seat 1's explicit monitor (or the wizard's extend step) is attached, and detached
         // again once the plan stops asking.
-        b.apply_topology(&TopologyPlan { console: both.clone(), seats: vec![], attach: vec![k3.clone()] }).unwrap();
+        b.apply_topology(&TopologyPlan { console: both.clone(), seats: vec![], attach: vec![k3.clone()], idle: vec![] }).unwrap();
         assert!(active(&c) && b.topology_journal().entries[0].attached);
         b.apply_topology(&idle).unwrap();
         assert!(!active(&c) && b.topology_journal().entries.is_empty());
@@ -1504,7 +1512,7 @@ mod tests {
         b.set_journal_path_unchecked(path.clone());
         let devs = b.enumerate().unwrap();
         let (k1, k2) = (devs[0].key.clone(), devs[1].key.clone());
-        let plan = TopologyPlan { console: vec![k1.clone()], seats: vec![(s(2), vec![k2.clone()])], attach: vec![] };
+        let plan = TopologyPlan { console: vec![k1.clone()], seats: vec![(s(2), vec![k2.clone()])], attach: vec![], idle: vec![] };
         let r = b.apply_topology(&plan).unwrap();
         assert!(r.changed && !r.rolled_back);
         assert_eq!(r.removed, vec![k2.clone()]);
@@ -1518,7 +1526,7 @@ mod tests {
         let r = b.apply_topology(&plan).unwrap();
         assert!(!r.changed);
         // Everything back to seat 1 (disable): restored and journal empty.
-        let r = b.apply_topology(&TopologyPlan { console: vec![k1.clone(), k2.clone()], seats: vec![], attach: vec![] }).unwrap();
+        let r = b.apply_topology(&TopologyPlan { console: vec![k1.clone(), k2.clone()], seats: vec![], attach: vec![], idle: vec![] }).unwrap();
         assert_eq!(r.restored, vec![k2.clone()]);
         assert!(r.missing.is_empty());
         assert!(b.topology_journal().entries.is_empty());
@@ -1530,7 +1538,7 @@ mod tests {
         t2.specialization_available = None;
         let (b, c) = setup(DisplayBackendKind::DisplayCore, vec![target(5, 1, true, 0), t2]);
         let devs = b.enumerate().unwrap();
-        let r = b.apply_topology(&TopologyPlan { console: vec![devs[0].key.clone()], seats: vec![(s(2), vec![devs[1].key.clone()])], attach: vec![] }).unwrap();
+        let r = b.apply_topology(&TopologyPlan { console: vec![devs[0].key.clone()], seats: vec![(s(2), vec![devs[1].key.clone()])], attach: vec![], idle: vec![] }).unwrap();
         assert!(!r.changed);
         assert_eq!(r.fallback, vec![devs[1].key.clone()]);
         assert!(lock(&c.cmds).is_empty());

@@ -801,7 +801,7 @@ impl Service {
     /// bug H: the product attached a user-detached monitor at enable, before any seat used
     /// it, and never detached it again).
     pub(crate) fn display_plan(eff: &[seat_core::assign::Effective], dedicated: bool) -> TopologyPlan {
-        let mut plan = TopologyPlan { console: Vec::new(), seats: Vec::new(), attach: Vec::new() };
+        let mut plan = TopologyPlan { console: Vec::new(), seats: Vec::new(), attach: Vec::new(), idle: vec![] };
         let mut per_seat: BTreeMap<SeatNumber, Vec<DeviceKey>> = BTreeMap::new();
         for e in eff.iter().filter(|e| e.kind == DeviceKind::Monitor) {
             if dedicated && e.mask.single() == Some(SeatNumber::CONSOLE) {
@@ -820,23 +820,49 @@ impl Service {
         plan
     }
 
-    /// `OutputSettings::force_assign_at_start` (spec 10 §7.5): at each seat start, apply
-    /// the recorded monitor-to-seat topology again through the CCD path, even when nothing
-    /// changed since the last ownership run (Windows may have rearranged the outputs, e.g.
-    /// after a driver reset). Per-surface output choices (`AssignmentOptions::outputs`) are
-    /// applied by `bind_seat` itself on every start. Untested on hardware.
-    pub(crate) fn force_assign_outputs(&self) {
-        let (eff, dedicated) = {
+    /// Whether a seat counts as running for the display topology: starting, at the logon
+    /// screen, signed in or locked.
+    pub(crate) fn seat_runs(state: &SeatState) -> bool {
+        matches!(state, SeatState::Starting { .. } | SeatState::AtLogon | SeatState::SignedIn { .. } | SeatState::Locked { .. })
+    }
+
+    /// `TopologyPlan::idle`: the plan's seats (other than seat 1) that do not run, so their
+    /// monitors are not attached to the console desktop for them (gaming PC 2026-12-08).
+    pub(crate) fn idle_seats(st: &State, plan: &TopologyPlan) -> Vec<SeatNumber> {
+        plan.seats
+            .iter()
+            .map(|(s, _)| *s)
+            .filter(|s| !s.is_console() && !st.seats.get(s).is_some_and(|slot| Self::seat_runs(&slot.rt.state)))
+            .collect()
+    }
+
+    /// The display plan for the current state: [`Self::display_plan`] plus the idle seats.
+    pub(crate) fn current_display_plan(st: &State) -> TopologyPlan {
+        let eff = st.inventory.effective(&st.config);
+        let mut plan = Self::display_plan(&eff, Self::dedicated(st));
+        plan.idle = Self::idle_seats(st, &plan);
+        plan
+    }
+
+    /// At each seat start, before `bind_seat`: apply the console topology with the starting
+    /// seat counted as running, so its monitors are attached to the console desktop where
+    /// the backend presents through it (the user may have taken them out while the seat did
+    /// not run). With `OutputSettings::force_assign_at_start` (spec 10 §7.5) this is also
+    /// the forced re-apply of the recorded monitor-to-seat topology (Windows may have
+    /// rearranged the outputs, e.g. after a driver reset). Per-surface output choices
+    /// (`AssignmentOptions::outputs`) are applied by `bind_seat` itself on every start.
+    /// Untested on hardware.
+    pub(crate) fn assign_outputs_at_start(&self, seat: SeatNumber) {
+        let (plan, forced) = {
             let st = self.lock();
-            if !st.config.settings.outputs.force_assign_at_start {
-                return;
-            }
-            (st.inventory.effective(&st.config), Self::dedicated(&st))
+            let mut plan = Self::current_display_plan(&st);
+            plan.idle.retain(|s| *s != seat);
+            (plan, st.config.settings.outputs.force_assign_at_start)
         };
-        let plan = Self::display_plan(&eff, dedicated);
         match self.backends().display.apply_topology(&plan) {
-            Ok(_) => log::info("outputs force-assigned at seat start"),
-            Err(e) => log::warn(&format!("force-assign at seat start: {e}")),
+            Ok(_) if forced => log::info("outputs force-assigned at seat start"),
+            Ok(_) => {}
+            Err(e) => log::warn(&format!("seat {seat}: display topology at seat start: {e}")),
         }
     }
 
@@ -893,7 +919,7 @@ impl Service {
 
     pub fn apply_ownership(&self) {
 
-        let (eff, settings, logons, dedicated, revision, wizard_extend) = {
+        let (eff, settings, logons, dedicated, revision, wizard_extend, mut plan) = {
             let mut st = self.lock();
             st.ownership_dirty = false;
             if !st.config.settings.enabled || st.safe_reason == Some(SafeModeReason::WindowsSafeMode) {
@@ -905,7 +931,8 @@ impl Service {
             let eff = st.inventory.effective(&st.config);
             // The wizard's extend step keeps its monitors attached while it runs.
             let wizard_extend = st.wizard.as_ref().filter(|w| w.extended).map(|w| w.monitors.clone()).unwrap_or_default();
-            (eff, st.config.settings.clone(), Self::logons(&st), Self::dedicated(&st), st.config.revision, wizard_extend)
+            let plan = Self::current_display_plan(&st);
+            (eff, st.config.settings.clone(), Self::logons(&st), Self::dedicated(&st), st.config.revision, wizard_extend, plan)
         };
         let b = self.backends();
         if let Some(c) = self.factory.input_control(b.input.kind()) {
@@ -989,7 +1016,6 @@ impl Service {
         let audio_masks: Vec<(DeviceKey, seat_core::SeatMask)> =
             eff.iter().filter(|e| matches!(e.kind, DeviceKind::AudioRender | DeviceKind::AudioCapture)).map(|e| (e.key.clone(), e.mask)).collect();
         self.factory.set_audio_masks(b.audio.kind(), audio_masks);
-        let mut plan = Self::display_plan(&eff, dedicated);
         for k in wizard_extend {
             if !plan.attach.contains(&k) {
                 plan.attach.push(k);
@@ -1064,7 +1090,7 @@ impl Service {
         }
         // Nothing to attach: monitors the product attached go back out of the desktop
         // (gaming PC E2E round 2 bug H).
-        if let Err(e) = b.display.apply_topology(&TopologyPlan { console: monitors, seats: Vec::new(), attach: Vec::new() }) {
+        if let Err(e) = b.display.apply_topology(&TopologyPlan { console: monitors, seats: Vec::new(), attach: Vec::new(), idle: vec![] }) {
             log::warn(&format!("display topology reset: {e}"));
         }
         for g in &b.gates {

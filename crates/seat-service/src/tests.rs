@@ -1859,19 +1859,48 @@ fn switch_queues_seat_topology_for_the_agent() {
     assert_eq!(topo, vec![vec![seat_proto::DisplayTargetRef { adapter_luid: 77, target_id: 4 }]]);
 }
 
-/// `force_assign_at_start`: each seat start applies the console topology again.
+/// Each seat start applies the console topology before `bind_seat`, with the starting
+/// seat counted as running (with or without `force_assign_at_start`).
 #[test]
-fn force_assign_reapplies_topology_at_seat_start() {
+fn seat_start_applies_topology_before_binding() {
     for force in [false, true] {
         let mut c = two_seat_config();
         c.settings.outputs.force_assign_at_start = force;
         let h = harness_with(c, None);
         h.s.boot();
-        let count = || h.f.display.rec.calls().iter().filter(|c| c.starts_with("apply_topology")).count();
-        let before = count();
+        h.f.display.plans.lock().unwrap().clear();
+        let calls_before = h.f.display.rec.calls().len();
         let mut a = admin();
         call(&h, &mut a, RequestBody::StartSeats { seats: Some(vec![s(2)]) }).unwrap();
-        assert_eq!(count() > before, force, "force={force}: {:?}", h.f.display.rec.calls());
+        let calls = h.f.display.rec.calls()[calls_before..].to_vec();
+        let topo = calls.iter().position(|c| c.starts_with("apply_topology")).unwrap_or_else(|| panic!("force={force}: {calls:?}"));
+        let bind = calls.iter().position(|c| c.starts_with("bind_seat 2")).unwrap();
+        assert!(topo < bind, "force={force}: {calls:?}");
+        let first = h.f.display.plans.lock().unwrap()[0].clone();
+        assert!(first.seats.iter().any(|(n, _)| *n == s(2)) && first.idle.is_empty(), "force={force}: {first:?}");
+    }
+}
+
+/// Gaming PC 2026-12-08: a seat that does not run is `idle` in the plan, so the user can
+/// take its monitor out of the desktop (the window presenter's seat monitors came back
+/// after every Windows "Disconnect this display"); running, it is not idle.
+#[test]
+fn seats_that_do_not_run_are_idle_in_the_display_plan() {
+    let h = harness_with(two_seat_config(), None);
+    h.s.boot();
+    let last = || h.f.display.plans.lock().unwrap().last().cloned().unwrap();
+    h.s.apply_ownership();
+    assert_eq!(last().idle, vec![s(2)], "{:?}", last());
+    let mut a = admin();
+    call(&h, &mut a, RequestBody::StartSeats { seats: Some(vec![s(2)]) }).unwrap();
+    h.s.apply_ownership();
+    assert!(last().idle.is_empty(), "{:?}", last());
+    call(&h, &mut a, RequestBody::StopSeat { seat: s(2) }).unwrap();
+    h.s.apply_ownership();
+    assert_eq!(last().idle, vec![s(2)], "{:?}", last());
+    assert!(Service::seat_runs(&SeatState::Locked { user: "ali".into() }));
+    for st in [SeatState::Off, SeatState::WaitingForDisplay, SeatState::Stopping] {
+        assert!(!Service::seat_runs(&st), "{st:?}");
     }
 }
 
