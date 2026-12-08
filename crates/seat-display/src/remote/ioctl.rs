@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Control channel of the own driver (spec 40 Â§7): IOCTL codes, the device interface
+//! Control channel of the own driver (spec 40 §7): IOCTL codes, the device interface
 //! GUID and the versioned buffers. Pure encode / decode, little-endian, packed.
 //!
 //! The C++ mirror is `drivers/seat-idd/public/PulsarIddShared.h`; both sides must change
@@ -86,7 +86,7 @@ impl std::fmt::Display for Guid {
 /// Device interface class of the Pulsar Split IDD (freshly generated for this project;
 /// must match `PULSAR_IDD_INTERFACE_GUID` in the driver).
 pub const PULSAR_IDD_INTERFACE: Guid = Guid::from_u128(0xb5fcb55f_1e09_4c81_a58f_0362792cfe99);
-/// Hardware id the protocol provider names (spec 40 Â§2.3).
+/// Hardware id the protocol provider names (spec 40 §2.3).
 pub const PULSAR_IDD_HARDWARE_ID: &str = "PulsarSplit_IndirectDisplay";
 
 const fn ctl_code(function: u32) -> u32 {
@@ -150,7 +150,7 @@ pub const STATE_HDR_ACTIVE: u32 = 1 << 3;
 pub const STATE_FIRST_FRAME: u32 = 1 << 4;
 pub const STATE_SEAT_CONFIGURED: u32 = 1 << 5;
 
-// Win32 errors the driver's NTSTATUS values arrive as (spec 40 Â§7 error table).
+// Win32 errors the driver's NTSTATUS values arrive as (spec 40 §7 error table).
 pub const ERROR_FILE_NOT_FOUND: u32 = 2;
 pub const ERROR_PATH_NOT_FOUND: u32 = 3;
 pub const ERROR_ACCESS_DENIED: u32 = 5;
