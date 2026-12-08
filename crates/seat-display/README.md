@@ -73,6 +73,10 @@ in `attach` (an unassigned monitor) is never attached (round 2 bug H: it was att
 product enable and never detached, also not at product off). `SDC_TOPOLOGY_EXTEND`
 (`ccd::extend_desktop`) is database driven and keeps a monitor the user disconnected out.
 Attach proven on hardware in round 2; the detach-back is HYPOTHESIS until round 3.
+Only seats that run are attached for (2026-12-08): the targets of `TopologyPlan::idle`
+seats stay reserved but are never attached, so the user can take a seat monitor out of the
+desktop while its seat does not run; the service applies the topology again at each seat
+start, before `bind_seat` (HYPOTHESIS until a hardware run).
 
 **Presenter layout reports (round 2 bug F):** `PresenterEvent::Layout` goes out only when
 a seat output moved or was lost, or on `WM_DPICHANGED`; a `WM_DISPLAYCHANGE` or
