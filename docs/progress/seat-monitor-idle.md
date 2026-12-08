@@ -24,7 +24,7 @@ Windows "Disconnect this display" on a seat monitor must stick while the seat do
 ## Next
 
 - Gates (clippy aarch64 + x86_64, cargo test of the touched crates, then workspace).
-- Gaming PC: the installed service is e9b0009 (hand-copied 2026-11-25). Cherry-pick onto
+- DONE 23:02: gaming PC runs e9b0009 + b890584 service (hand-copied, see docs/local/README.md, revert steps there). Service up, no attach at start.
   e9b0009 (`target/wt-monitor-idle-e9b`), build x64 `pulsar-seat-service.exe`, back up the
   installed exe, stop service, copy, start.
 - Maintainer test: seat off -> disconnect a VG27A in Settings -> stays out. Start that seat ->
